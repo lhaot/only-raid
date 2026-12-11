@@ -1,0 +1,453 @@
+{
+  "questions": [
+    {
+      "id": "welcome-path",
+      "kind": "SingleSelect",
+      "title": "嘿，我们来做一个超棒的游戏吧！",
+      "subtitle": null,
+      "category": null,
+      "options": [
+        {
+          "id": "direct",
+          "label": "我已经很清楚想做什么游戏",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "brainstorm",
+          "label": "一起来头脑风暴吧",
+          "description": null,
+          "group": null
+        }
+      ],
+      "allow_custom_input": false,
+      "placeholder": null,
+      "game_soul_preview": "",
+      "expectation_text": ""
+    },
+    {
+      "id": "genre",
+      "kind": "MultiSelect",
+      "title": "什么样的游戏让你兴奋？",
+      "subtitle": "想选几个就选几个。",
+      "category": null,
+      "options": [
+        {
+          "id": "shooter",
+          "label": "Shooters and action",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "horror",
+          "label": "Horror and survival",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "racing",
+          "label": "Racing and sports",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "platformer",
+          "label": "Side-scrollers",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "puzzle",
+          "label": "Puzzle and strategy",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "rpg",
+          "label": "Role-playing adventures",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "exploration",
+          "label": "Exploration and adventure",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "fighting",
+          "label": "Fighting games",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "simulation",
+          "label": "Build and manage",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "sandbox",
+          "label": "Open sandbox",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "other",
+          "label": "Something else entirely",
+          "description": null,
+          "group": null
+        }
+      ],
+      "allow_custom_input": true,
+      "placeholder": "或者描述你自己的想法...",
+      "game_soul_preview": "",
+      "expectation_text": ""
+    },
+    {
+      "id": "reference-games",
+      "kind": "TextInput",
+      "title": "有没有你喜欢、想从中获取灵感的游戏？",
+      "subtitle": null,
+      "category": null,
+      "options": [],
+      "allow_custom_input": false,
+      "placeholder": "输入游戏名字，任何能启发你的都可以...",
+      "game_soul_preview": "",
+      "expectation_text": ""
+    },
+    {
+      "id": "reference-appeal",
+      "kind": "MultiSelect",
+      "title": "这些游戏吸引你的地方？",
+      "subtitle": "比如：团队合作的快感、精美的画面、还是紧张刺激的战斗？",
+      "category": "mechanics",
+      "options": [
+        {
+          "id": "teamwork",
+          "label": "团队配合与沟通",
+          "description": "和队友协力解决难题",
+          "group": null
+        },
+        {
+          "id": "boss-design",
+          "label": "Boss设计与挑战",
+          "description": "精妙的机制、躲避、击杀的快感",
+          "group": null
+        },
+        {
+          "id": "visuals",
+          "label": "精美的画面与特效",
+          "description": "华丽的技能特效和世界观",
+          "group": null
+        },
+        {
+          "id": "progression",
+          "label": "成长与装备升级",
+          "description": "变强的满足感",
+          "group": null
+        },
+        {
+          "id": "narrative",
+          "label": "故事与剧情",
+          "description": "沉浸式的世界观和人物",
+          "group": null
+        },
+        {
+          "id": "complexity",
+          "label": "高操作难度",
+          "description": "需要精准走位和技能时机",
+          "group": null
+        }
+      ],
+      "allow_custom_input": true,
+      "placeholder": "还有其他吸引你的元素吗？比如PvP、随机性等",
+      "game_soul_preview": "",
+      "expectation_text": ""
+    },
+    {
+      "id": "visual-style",
+      "kind": "MultiSelect",
+      "title": "游戏的画面风格是什么样的?",
+      "subtitle": "选择能代表你心目中这个副本世界的视觉氛围。",
+      "category": "aesthetics",
+      "options": [
+        {
+          "id": "dark-fantasy",
+          "label": "黑暗奇幻",
+          "description": "阴沉、魔幻、充满威胁感",
+          "group": null
+        },
+        {
+          "id": "vibrant-epic",
+          "label": "绚丽史诗",
+          "description": "色彩鲜艳、恢宏壮阔，像FF14那样",
+          "group": null
+        },
+        {
+          "id": "high-tech-mystical",
+          "label": "科技与神秘混合",
+          "description": "未来感与魔法交织",
+          "group": null
+        },
+        {
+          "id": "dark-gothic",
+          "label": "哥特式压抑",
+          "description": "沉重、诡异、充满仪式感",
+          "group": null
+        },
+        {
+          "id": "minimalist-clean",
+          "label": "极简现代",
+          "description": "简洁有力，专注于机制本身",
+          "group": null
+        },
+        {
+          "id": "custom-style",
+          "label": "我有独特的想法",
+          "description": "描述你脑海中的独特风格",
+          "group": null
+        }
+      ],
+      "allow_custom_input": true,
+      "placeholder": "描述你心目中的视觉风格...",
+      "game_soul_preview": "",
+      "expectation_text": ""
+    },
+    {
+      "id": "sound-and-mood",
+      "kind": "MultiSelect",
+      "title": "游戏的氛围和音效风格",
+      "subtitle": "选择能匹配你的副本体验的音乐和声音设计",
+      "category": "sound",
+      "options": [
+        {
+          "id": "epic-orchestral",
+          "label": "史诗交响乐",
+          "description": "宏大的管弦乐队，烘托紧张刺激的战斗",
+          "group": null
+        },
+        {
+          "id": "modern-electronic",
+          "label": "现代电子音乐",
+          "description": "赛博朋克风格，与极简美学完美搭配",
+          "group": null
+        },
+        {
+          "id": "intense-drums",
+          "label": "强劲鼓点节奏",
+          "description": "快速的鼓乐推动玩家的紧张感",
+          "group": null
+        },
+        {
+          "id": "minimalist-ambient",
+          "label": "极简环境音",
+          "description": "简洁的背景音效，不分散注意力",
+          "group": null
+        },
+        {
+          "id": "adaptive-soundtrack",
+          "label": "动态实时配乐",
+          "description": "随着战斗进度改变节奏和强度",
+          "group": null
+        },
+        {
+          "id": "sound-design-only",
+          "label": "精致音效优先",
+          "description": "关注脚步声、技能音效而非背景音乐",
+          "group": null
+        }
+      ],
+      "allow_custom_input": true,
+      "placeholder": "描述其他音乐风格或提供参考...",
+      "game_soul_preview": "",
+      "expectation_text": ""
+    },
+    {
+      "id": "world-setting",
+      "kind": "MultiSelect",
+      "title": "游戏世界的设定是什么样的?",
+      "subtitle": "选择能承载你的Boss副本的世界观和背景。",
+      "category": "world",
+      "options": [
+        {
+          "id": "fantasy-medieval",
+          "label": "奇幻中世纪",
+          "description": "魔法、剑与魔法的传统奇幻世界",
+          "group": null
+        },
+        {
+          "id": "sci-fi-futuristic",
+          "label": "科幻未来",
+          "description": "高科技、太空站或赛博朋克风格",
+          "group": null
+        },
+        {
+          "id": "urban-modern",
+          "label": "现代都市",
+          "description": "当代城市背景，融入魔法或超能力元素",
+          "group": null
+        },
+        {
+          "id": "cosmic-abstract",
+          "label": "宇宙/抽象",
+          "description": "超越现实的异域世界或灵性领域",
+          "group": null
+        },
+        {
+          "id": "mixed-multiverse",
+          "label": "多元融合",
+          "description": "混合多个世界观，时空交错",
+          "group": null
+        },
+        {
+          "id": "custom-world",
+          "label": "我有特殊的想法",
+          "description": "描述你脑海中的独特世界",
+          "group": null
+        }
+      ],
+      "allow_custom_input": true,
+      "placeholder": "描述你想象中的游戏世界...",
+      "game_soul_preview": "",
+      "expectation_text": ""
+    },
+    {
+      "id": "local-fallback-characters",
+      "kind": "MultiSelect",
+      "title": "Who drives the experience?",
+      "subtitle": "Choose what should matter most about the characters.",
+      "category": "characters",
+      "options": [
+        {
+          "id": "hero",
+          "label": "One memorable hero",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "team",
+          "label": "A team with different strengths",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "community",
+          "label": "A living cast and community",
+          "description": null,
+          "group": null
+        },
+        {
+          "id": "player-defined",
+          "label": "A character shaped by the player",
+          "description": null,
+          "group": null
+        }
+      ],
+      "allow_custom_input": true,
+      "placeholder": "Or describe your own direction...",
+      "game_soul_preview": "",
+      "expectation_text": ""
+    },
+    {
+      "id": "summary",
+      "kind": "Summary",
+      "title": "这是我理解到的内容。",
+      "subtitle": "看看吧。这是否契合你的愿景？",
+      "category": null,
+      "options": [],
+      "allow_custom_input": false,
+      "placeholder": null,
+      "game_soul_preview": "# GameSoul\n\n## Vision\nA ff14boss副本 game inspired by ff14, 魔兽世界, Dota2的迷乱奇景模式.\n\n## Genre and Style\n- **Type**: ff14boss副本\n- **Inspirations**: ff14, 魔兽世界, Dota2的迷乱奇景模式\n- **What makes it unique**: Still discovering\n\n## Look and Feel\n- **Aesthetic**: 极简现代\n- **Vibe**: 动态实时配乐, 史诗交响乐\n\n## Core Mechanics\n- Boss设计与挑战\n- 高操作难度\n- 成长与装备升级\n- 团队配合与沟通\n- 随机性\n\n## World\n单纯的打本游戏,不需要复杂的世界设定\n\n## Scope and Expectations\nMuch of the beauty of making games is found once you get started. The soul and fun of most games emerge as you build and come up with new ideas. Your idea will grow, evolve, and maybe become something completely different. That is the exciting part.\n\n## Getting Started\nStart with the first playable slice of the core loop using simple shapes or free placeholder assets. Once it feels fun, replace them with real art and sound.",
+      "expectation_text": "This is enough to begin.\n\nYour saved choices are reflected below, and you can refine the vision as you build.\n\nStart with one small, playable piece and grow from there."
+    }
+  ],
+  "step": 8,
+  "answers": {
+    "path": "brainstorm",
+    "genres": [
+      "ff14boss副本"
+    ],
+    "referenceGames": [
+      "ff14, 魔兽世界, Dota2的迷乱奇景模式"
+    ],
+    "aesthetic": "极简现代",
+    "vibe": "动态实时配乐, 史诗交响乐",
+    "coreMechanics": [
+      "Boss设计与挑战",
+      "高操作难度",
+      "成长与装备升级",
+      "团队配合与沟通",
+      "随机性"
+    ],
+    "world": "单纯的打本游戏,不需要复杂的世界设定",
+    "rawSteps": [
+      {
+        "questionId": "welcome-path",
+        "selectedOptionIds": [
+          "brainstorm"
+        ]
+      },
+      {
+        "questionId": "genre",
+        "selectedOptionIds": [],
+        "customInput": "ff14boss副本"
+      },
+      {
+        "questionId": "reference-games",
+        "selectedOptionIds": [],
+        "customInput": "ff14, 魔兽世界, Dota2的迷乱奇景模式"
+      },
+      {
+        "questionId": "reference-appeal",
+        "selectedOptionIds": [
+          "boss-design",
+          "complexity",
+          "progression",
+          "teamwork"
+        ],
+        "customInput": "随机性"
+      },
+      {
+        "questionId": "visual-style",
+        "selectedOptionIds": [
+          "minimalist-clean"
+        ]
+      },
+      {
+        "questionId": "sound-and-mood",
+        "selectedOptionIds": [
+          "adaptive-soundtrack",
+          "epic-orchestral"
+        ]
+      },
+      {
+        "questionId": "world-setting",
+        "selectedOptionIds": [],
+        "customInput": "单纯的打本游戏,不需要复杂的世界设定"
+      },
+      {
+        "questionId": "local-fallback-characters",
+        "selectedOptionIds": []
+      },
+      {
+        "questionId": "summary",
+        "selectedOptionIds": [
+          "confirmed"
+        ],
+        "customInput": "# GameSoul\n\n## Vision\nA ff14boss副本 game inspired by ff14, 魔兽世界, Dota2的迷乱奇景模式.\n\n## Genre and Style\n- **Type**: ff14boss副本\n- **Inspirations**: ff14, 魔兽世界, Dota2的迷乱奇景模式\n- **What makes it unique**: Still discovering\n\n## Look and Feel\n- **Aesthetic**: 极简现代\n- **Vibe**: 动态实时配乐, 史诗交响乐\n\n## Core Mechanics\n- Boss设计与挑战\n- 高操作难度\n- 成长与装备升级\n- 团队配合与沟通\n- 随机性\n\n## World\n单纯的打本游戏,不需要复杂的世界设定\n\n## Scope and Expectations\nMuch of the beauty of making games is found once you get started. The soul and fun of most games emerge as you build and come up with new ideas. Your idea will grow, evolve, and maybe become something completely different. That is the exciting part.\n\n## Getting Started\nStart with the first playable slice of the core loop using simple shapes or free placeholder assets. Once it feels fun, replace them with real art and sound."
+      }
+    ],
+    "coveredCategories": [
+      "mechanics",
+      "aesthetics",
+      "sound",
+      "world",
+      "characters"
+    ]
+  },
+  "aiQuestionsAsked": 4,
+  "usedBackup": true,
+  "completed": true,
+  "editedGameSoul": "# GameSoul\n\n## Vision\nA ff14boss副本 game inspired by ff14, 魔兽世界, Dota2的迷乱奇景模式.\n\n## Genre and Style\n- **Type**: ff14boss副本\n- **Inspirations**: ff14, 魔兽世界, Dota2的迷乱奇景模式\n- **What makes it unique**: Still discovering\n\n## Look and Feel\n- **Aesthetic**: 极简现代\n- **Vibe**: 动态实时配乐, 史诗交响乐\n\n## Core Mechanics\n- Boss设计与挑战\n- 高操作难度\n- 成长与装备升级\n- 团队配合与沟通\n- 随机性\n\n## World\n单纯的打本游戏,不需要复杂的世界设定\n\n## Scope and Expectations\nMuch of the beauty of making games is found once you get started. The soul and fun of most games emerge as you build and come up with new ideas. Your idea will grow, evolve, and maybe become something completely different. That is the exciting part.\n\n## Getting Started\nStart with the first playable slice of the core loop using simple shapes or free placeholder assets. Once it feels fun, replace them with real art and sound."
+}

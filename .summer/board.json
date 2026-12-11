@@ -1,0 +1,1525 @@
+{
+  "project_name": "only-raid",
+  "camera_x": -80.0,
+  "camera_y": -152.41962,
+  "zoom": 0.44113475,
+  "phase": "cook",
+  "view_mode": "canvas",
+  "tool": "select",
+  "rail_open": false,
+  "rail_tab": "decisions",
+  "types": [
+    {
+      "name": "Character",
+      "description": "Playable heroes, bosses, and NPCs with combat stats and linked abilities.",
+      "color": "emerald",
+      "icon": "user",
+      "properties": [
+        {
+          "key": "name",
+          "label": "Name",
+          "kind": {
+            "kind": "string"
+          },
+          "show": "title"
+        },
+        {
+          "key": "role",
+          "label": "Role",
+          "kind": {
+            "kind": "enum",
+            "config": [
+              "Hero",
+              "Boss",
+              "Enemy",
+              "NPC"
+            ]
+          },
+          "show": "tag"
+        },
+        {
+          "key": "hp",
+          "label": "Health",
+          "kind": {
+            "kind": "integer",
+            "config": {
+              "min": 10.0,
+              "max": 5000.0
+            }
+          },
+          "show": "health"
+        },
+        {
+          "key": "speed",
+          "label": "Move Speed",
+          "kind": {
+            "kind": "number",
+            "config": {
+              "min": 1.0,
+              "max": 25.0
+            }
+          },
+          "show": "stat"
+        },
+        {
+          "key": "signature_mechanic",
+          "label": "Signature Mechanic",
+          "kind": {
+            "kind": "ref",
+            "config": {
+              "target_type": "Mechanic"
+            }
+          },
+          "show": "link"
+        },
+        {
+          "key": "signature_vfx",
+          "label": "Signature VFX",
+          "kind": {
+            "kind": "ref_list",
+            "config": {
+              "target_type": "Effect"
+            }
+          },
+          "show": "link"
+        },
+        {
+          "key": "home_level",
+          "label": "Home Arena",
+          "kind": {
+            "kind": "ref",
+            "config": {
+              "target_type": "Level"
+            }
+          },
+          "show": "link"
+        }
+      ],
+      "required": [
+        "name",
+        "role",
+        "hp"
+      ]
+    },
+    {
+      "name": "Level",
+      "description": "Playable arenas, rooms, lighting moods, and environmental props.",
+      "color": "cobalt",
+      "icon": "map",
+      "properties": [
+        {
+          "key": "name",
+          "label": "Name",
+          "kind": {
+            "kind": "string"
+          },
+          "show": "title"
+        },
+        {
+          "key": "mood",
+          "label": "Lighting Mood",
+          "kind": {
+            "kind": "enum",
+            "config": [
+              "Ember Dusk",
+              "Storm Indigo",
+              "Sunlit Ruin",
+              "Deep Cavern"
+            ]
+          },
+          "show": "tag"
+        },
+        {
+          "key": "target_fps",
+          "label": "Target FPS",
+          "kind": {
+            "kind": "integer",
+            "config": {
+              "min": 30.0,
+              "max": 240.0
+            }
+          },
+          "show": "stat"
+        },
+        {
+          "key": "ambient_vfx",
+          "label": "Ambient Effects",
+          "kind": {
+            "kind": "ref_list",
+            "config": {
+              "target_type": "Effect"
+            }
+          },
+          "show": "link"
+        }
+      ],
+      "required": [
+        "name",
+        "mood"
+      ]
+    },
+    {
+      "name": "Mechanic",
+      "description": "Core combat and movement loops with timing windows and game feel tuning.",
+      "color": "amber",
+      "icon": "zap",
+      "properties": [
+        {
+          "key": "name",
+          "label": "Name",
+          "kind": {
+            "kind": "string"
+          },
+          "show": "title"
+        },
+        {
+          "key": "timing_ms",
+          "label": "Window (ms)",
+          "kind": {
+            "kind": "integer",
+            "config": {
+              "min": 30.0,
+              "max": 500.0
+            }
+          },
+          "show": "stat"
+        },
+        {
+          "key": "hitstop_ms",
+          "label": "Hit-Stop (ms)",
+          "kind": {
+            "kind": "integer",
+            "config": {
+              "min": 0.0,
+              "max": 250.0
+            }
+          },
+          "show": "stat"
+        },
+        {
+          "key": "status",
+          "label": "Feel State",
+          "kind": {
+            "kind": "enum",
+            "config": [
+              "Draft",
+              "Tuning",
+              "Locked"
+            ]
+          },
+          "show": "tag"
+        },
+        {
+          "key": "triggered_vfx",
+          "label": "Feedback VFX",
+          "kind": {
+            "kind": "ref",
+            "config": {
+              "target_type": "Effect"
+            }
+          },
+          "show": "link"
+        }
+      ],
+      "required": [
+        "name",
+        "timing_ms"
+      ]
+    },
+    {
+      "name": "Effect",
+      "description": "Shaders, particles, shockwaves, and audio-visual impact polish.",
+      "color": "violet",
+      "icon": "sparkles",
+      "properties": [
+        {
+          "key": "name",
+          "label": "Name",
+          "kind": {
+            "kind": "string"
+          },
+          "show": "title"
+        },
+        {
+          "key": "category",
+          "label": "Category",
+          "kind": {
+            "kind": "enum",
+            "config": [
+              "Impact",
+              "Shockwave",
+              "Atmosphere",
+              "Trail"
+            ]
+          },
+          "show": "tag"
+        },
+        {
+          "key": "duration_s",
+          "label": "Duration (s)",
+          "kind": {
+            "kind": "number",
+            "config": {
+              "min": 0.05,
+              "max": 30.0
+            }
+          },
+          "show": "stat"
+        },
+        {
+          "key": "gpu_particles",
+          "label": "GPU Particles",
+          "kind": {
+            "kind": "boolean"
+          },
+          "show": "auto"
+        }
+      ],
+      "required": [
+        "name",
+        "category"
+      ]
+    },
+    {
+      "name": "Item",
+      "description": "Weapons, relics, and pickups used by characters during runs.",
+      "color": "coral",
+      "icon": "sword",
+      "properties": [
+        {
+          "key": "name",
+          "label": "Name",
+          "kind": {
+            "kind": "string"
+          },
+          "show": "title"
+        },
+        {
+          "key": "rarity",
+          "label": "Rarity",
+          "kind": {
+            "kind": "enum",
+            "config": [
+              "Common",
+              "Rare",
+              "Relic"
+            ]
+          },
+          "show": "tag"
+        },
+        {
+          "key": "damage",
+          "label": "Base Damage",
+          "kind": {
+            "kind": "integer",
+            "config": {
+              "min": 1.0,
+              "max": 250.0
+            }
+          },
+          "show": "stat"
+        },
+        {
+          "key": "on_hit_vfx",
+          "label": "On-Hit VFX",
+          "kind": {
+            "kind": "ref",
+            "config": {
+              "target_type": "Effect"
+            }
+          },
+          "show": "link"
+        }
+      ],
+      "required": [
+        "name",
+        "rarity",
+        "damage"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "frame-characters",
+      "kind": "frame",
+      "x": 40.0,
+      "y": 40.0,
+      "w": 1240.0,
+      "h": 680.0,
+      "z": 0,
+      "title": "Characters",
+      "text": "Hero, boss silhouettes, and combat loadouts",
+      "color": "emerald",
+      "card_type": null,
+      "props": [],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Mathias",
+      "updated_at": "14m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "frame-combat",
+      "kind": "frame",
+      "x": 1380.0,
+      "y": 40.0,
+      "w": 1240.0,
+      "h": 680.0,
+      "z": 0,
+      "title": "Combat & Feel",
+      "text": "Parry timing, hit-stop, shockwaves, and juicy impact feedback",
+      "color": "amber",
+      "card_type": null,
+      "props": [],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Marcus",
+      "updated_at": "8m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "frame-arena",
+      "kind": "frame",
+      "x": 40.0,
+      "y": 820.0,
+      "w": 1240.0,
+      "h": 660.0,
+      "z": 0,
+      "title": "Arena & Lighting",
+      "text": "Sunken Courtyard atmosphere, ember rim lighting, and vertical slice build",
+      "color": "cobalt",
+      "card_type": null,
+      "props": [],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Mathias",
+      "updated_at": "19m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "frame-visuals",
+      "kind": "frame",
+      "x": 1380.0,
+      "y": 820.0,
+      "w": 1240.0,
+      "h": 660.0,
+      "z": 0,
+      "title": "Visual Updates",
+      "text": "Live clips, interactive 3D rigs, and captures cooked by teammates & agents",
+      "color": "violet",
+      "card_type": null,
+      "props": [],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Marcus",
+      "updated_at": "3m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "card-kael",
+      "kind": "card",
+      "x": 88.0,
+      "y": 96.0,
+      "w": 356.0,
+      "h": 276.0,
+      "z": 10,
+      "title": "Kael, Ash Runner",
+      "text": "Agile melee hero built around crisp parries and dash-cancel counters.",
+      "color": "emerald",
+      "card_type": "Character",
+      "props": [
+        [
+          "name",
+          {
+            "t": "str",
+            "v": "Kael, Ash Runner"
+          }
+        ],
+        [
+          "role",
+          {
+            "t": "str",
+            "v": "Hero"
+          }
+        ],
+        [
+          "hp",
+          {
+            "t": "num",
+            "v": 160.0
+          }
+        ],
+        [
+          "speed",
+          {
+            "t": "num",
+            "v": 9.4
+          }
+        ],
+        [
+          "signature_mechanic",
+          {
+            "t": "str",
+            "v": "card-parry"
+          }
+        ],
+        [
+          "signature_vfx",
+          {
+            "t": "refs",
+            "v": [
+              "card-parry-spark"
+            ]
+          }
+        ],
+        [
+          "home_level",
+          {
+            "t": "str",
+            "v": "card-courtyard"
+          }
+        ]
+      ],
+      "media_url": null,
+      "media_kind": "animation",
+      "media_meta": "60 FPS · parry_counter.anim",
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": "goal-1",
+      "created_by": "Mathias",
+      "updated_at": "11m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "card-warden",
+      "kind": "card",
+      "x": 488.0,
+      "y": 96.0,
+      "w": 356.0,
+      "h": 276.0,
+      "z": 11,
+      "title": "Ash Warden",
+      "text": "Phase-2 courtyard boss with a telegraphed overhead slam and amber shockwave.",
+      "color": "emerald",
+      "card_type": "Character",
+      "props": [
+        [
+          "name",
+          {
+            "t": "str",
+            "v": "Ash Warden"
+          }
+        ],
+        [
+          "role",
+          {
+            "t": "str",
+            "v": "Boss"
+          }
+        ],
+        [
+          "hp",
+          {
+            "t": "num",
+            "v": 1450.0
+          }
+        ],
+        [
+          "speed",
+          {
+            "t": "num",
+            "v": 5.2
+          }
+        ],
+        [
+          "signature_vfx",
+          {
+            "t": "refs",
+            "v": [
+              "card-shockwave"
+            ]
+          }
+        ],
+        [
+          "home_level",
+          {
+            "t": "str",
+            "v": "card-courtyard"
+          }
+        ]
+      ],
+      "media_url": null,
+      "media_kind": "model3d",
+      "media_meta": "12.4k tris · rigged",
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": "goal-2",
+      "created_by": "Marcus",
+      "updated_at": "6m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "card-cinder-blade",
+      "kind": "card",
+      "x": 88.0,
+      "y": 416.0,
+      "w": 356.0,
+      "h": 256.0,
+      "z": 12,
+      "title": "Cinder Blade",
+      "text": "Heavy ember cleaver — needs final damage balance pass before playtest.",
+      "color": "coral",
+      "card_type": "Item",
+      "props": [
+        [
+          "name",
+          {
+            "t": "str",
+            "v": "Cinder Blade"
+          }
+        ],
+        [
+          "damage",
+          {
+            "t": "num",
+            "v": 320.0
+          }
+        ],
+        [
+          "on_hit_vfx",
+          {
+            "t": "str",
+            "v": "card-parry-spark"
+          }
+        ]
+      ],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": "goal-6",
+      "created_by": "Mathias",
+      "updated_at": "22m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "card-parry",
+      "kind": "card",
+      "x": 1428.0,
+      "y": 96.0,
+      "w": 356.0,
+      "h": 276.0,
+      "z": 13,
+      "title": "Perfect Parry",
+      "text": "Tight guard window that freezes impact, pops sparks, and opens a counter.",
+      "color": "amber",
+      "card_type": "Mechanic",
+      "props": [
+        [
+          "name",
+          {
+            "t": "str",
+            "v": "Perfect Parry"
+          }
+        ],
+        [
+          "timing_ms",
+          {
+            "t": "num",
+            "v": 180.0
+          }
+        ],
+        [
+          "hitstop_ms",
+          {
+            "t": "num",
+            "v": 90.0
+          }
+        ],
+        [
+          "status",
+          {
+            "t": "str",
+            "v": "Tuning"
+          }
+        ],
+        [
+          "triggered_vfx",
+          {
+            "t": "str",
+            "v": "card-parry-spark"
+          }
+        ]
+      ],
+      "media_url": null,
+      "media_kind": "clip",
+      "media_meta": "60 FPS · 180ms vs 90ms test",
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": "goal-3",
+      "created_by": "Marcus",
+      "updated_at": "4m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "card-shockwave",
+      "kind": "card",
+      "x": 1828.0,
+      "y": 96.0,
+      "w": 356.0,
+      "h": 276.0,
+      "z": 14,
+      "title": "Slam Shockwave",
+      "text": "Radial molten ring + screen-space heat distortion on boss overhead slam.",
+      "color": "violet",
+      "card_type": "Effect",
+      "props": [
+        [
+          "name",
+          {
+            "t": "str",
+            "v": "Slam Shockwave"
+          }
+        ],
+        [
+          "category",
+          {
+            "t": "str",
+            "v": "Shockwave"
+          }
+        ],
+        [
+          "duration_s",
+          {
+            "t": "num",
+            "v": 1.2
+          }
+        ],
+        [
+          "gpu_particles",
+          {
+            "t": "bool",
+            "v": true
+          }
+        ]
+      ],
+      "media_url": null,
+      "media_kind": "animation",
+      "media_meta": "60 FPS · 1.2s loop",
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": "goal-4",
+      "created_by": "Marcus",
+      "updated_at": "3m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "card-parry-spark",
+      "kind": "card",
+      "x": 1428.0,
+      "y": 416.0,
+      "w": 356.0,
+      "h": 256.0,
+      "z": 15,
+      "title": "Parry Spark Burst",
+      "text": "Additive directional gold-white sparks with 1-frame bloom punch.",
+      "color": "violet",
+      "card_type": "Effect",
+      "props": [
+        [
+          "name",
+          {
+            "t": "str",
+            "v": "Parry Spark Burst"
+          }
+        ],
+        [
+          "category",
+          {
+            "t": "str",
+            "v": "Impact"
+          }
+        ],
+        [
+          "duration_s",
+          {
+            "t": "num",
+            "v": 0.35
+          }
+        ],
+        [
+          "gpu_particles",
+          {
+            "t": "bool",
+            "v": true
+          }
+        ]
+      ],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Mathias",
+      "updated_at": "32m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "note-lighting-idea",
+      "kind": "note",
+      "x": 1828.0,
+      "y": 416.0,
+      "w": 356.0,
+      "h": 200.0,
+      "z": 16,
+      "title": "",
+      "text": "Match the courtyard torch rim-light to Slam Shockwave's amber peak so the boss silhouette pops cleanly.",
+      "color": "gold",
+      "card_type": null,
+      "props": [],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Mathias",
+      "updated_at": "5m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "card-courtyard",
+      "kind": "card",
+      "x": 88.0,
+      "y": 876.0,
+      "w": 364.0,
+      "h": 296.0,
+      "z": 17,
+      "title": "Sunken Courtyard",
+      "text": "Rain-slick stone boss arena surrounded by brazier arches and destructible pillars.",
+      "color": "cobalt",
+      "card_type": "Level",
+      "props": [
+        [
+          "name",
+          {
+            "t": "str",
+            "v": "Sunken Courtyard"
+          }
+        ],
+        [
+          "mood",
+          {
+            "t": "str",
+            "v": "Ember Dusk"
+          }
+        ],
+        [
+          "target_fps",
+          {
+            "t": "num",
+            "v": 120.0
+          }
+        ],
+        [
+          "ambient_vfx",
+          {
+            "t": "refs",
+            "v": [
+              "card-shockwave"
+            ]
+          }
+        ]
+      ],
+      "media_url": "assets/backdrops/meadow.jpg",
+      "media_kind": "screenshot",
+      "media_meta": "1440p · 120 FPS",
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": "goal-5",
+      "created_by": "Mathias",
+      "updated_at": "16m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "game-vertical-slice",
+      "kind": "game",
+      "x": 496.0,
+      "y": 876.0,
+      "w": 440.0,
+      "h": 320.0,
+      "z": 18,
+      "title": "only-raid · Vertical Slice",
+      "text": "Playable courtyard boss duel with live parry feel & shockwave pass.",
+      "color": "emerald",
+      "card_type": null,
+      "props": [],
+      "media_url": "assets/backdrops/meadow.jpg",
+      "media_kind": "clip",
+      "media_meta": "Build #42 · 120 FPS",
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Build Runner",
+      "updated_at": "2m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "text-milestone",
+      "kind": "text",
+      "x": 88.0,
+      "y": 1264.0,
+      "w": 780.0,
+      "h": 92.0,
+      "z": 19,
+      "title": "Milestone 2 Goal: Unforgettable 90-Second Boss Duel",
+      "text": "Crisp parry cadence + readable slam telegraph + cohesive ember lighting.",
+      "color": "sky",
+      "card_type": null,
+      "props": [],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Mathias",
+      "updated_at": "1h ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "img-slam-preview",
+      "kind": "image",
+      "x": 1428.0,
+      "y": 876.0,
+      "w": 368.0,
+      "h": 344.0,
+      "z": 20,
+      "title": "Slam Shockwave · v3 Loop",
+      "text": "Added ground ember crack decal + double-ring velocity falloff.",
+      "color": "violet",
+      "card_type": null,
+      "props": [],
+      "media_url": "assets/previews/slam_shockwave_v3.webp",
+      "media_kind": "animation",
+      "media_meta": "60 FPS · 1.2s loop",
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "VFX Sculptor",
+      "updated_at": "3m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "model-warden-rig",
+      "kind": "model",
+      "x": 1836.0,
+      "y": 876.0,
+      "w": 368.0,
+      "h": 344.0,
+      "z": 21,
+      "title": "Ash Warden · Battle Rig",
+      "text": "Full humanoid rig with cloth cape bones and weapon socket ready.",
+      "color": "teal",
+      "card_type": null,
+      "props": [],
+      "media_url": "assets/models/ash_warden.glb",
+      "media_kind": "model3d",
+      "media_meta": "12.4k tris · 64 bones",
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Rig Runner",
+      "updated_at": "9m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "img-courtyard-capture",
+      "kind": "image",
+      "x": 2244.0,
+      "y": 876.0,
+      "w": 332.0,
+      "h": 344.0,
+      "z": 22,
+      "title": "Sunken Courtyard · Lookdev",
+      "text": "Volumetric dusk haze + rain-slick stone bounce lighting capture.",
+      "color": "cobalt",
+      "card_type": null,
+      "props": [],
+      "media_url": "assets/backdrops/meadow.jpg",
+      "media_kind": "screenshot",
+      "media_meta": "1440p · 120 FPS",
+      "points": [],
+      "stroke_width": 0.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Mathias",
+      "updated_at": "16m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "stroke-callout",
+      "kind": "stroke",
+      "x": 1436.0,
+      "y": 1300.0,
+      "w": 220.0,
+      "h": 44.0,
+      "z": 23,
+      "title": "",
+      "text": "",
+      "color": "amber",
+      "card_type": null,
+      "props": [],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [
+        [
+          0.0,
+          32.0
+        ],
+        [
+          60.0,
+          10.0
+        ],
+        [
+          140.0,
+          30.0
+        ],
+        [
+          220.0,
+          6.0
+        ]
+      ],
+      "stroke_width": 3.0,
+      "from_id": null,
+      "to_id": null,
+      "goal_id": null,
+      "created_by": "Mathias",
+      "updated_at": "5m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    },
+    {
+      "id": "conn-note-to-arena",
+      "kind": "connector",
+      "x": 0.0,
+      "y": 0.0,
+      "w": 0.0,
+      "h": 0.0,
+      "z": 25,
+      "title": "Match ember glow",
+      "text": "",
+      "color": "gold",
+      "card_type": null,
+      "props": [],
+      "media_url": null,
+      "media_kind": null,
+      "media_meta": null,
+      "points": [],
+      "stroke_width": 2.0,
+      "from_id": "note-lighting-idea",
+      "to_id": "card-courtyard",
+      "goal_id": null,
+      "created_by": "Mathias",
+      "updated_at": "5m ago",
+      "shape_kind": null,
+      "font_scale": 1.0,
+      "connector_style": "curved",
+      "reactions": [],
+      "approved": false
+    }
+  ],
+  "goals": [
+    {
+      "id": "goal-1",
+      "title": "Polish Kael parry-counter blend tree",
+      "detail": "Tighten upper-body anticipation frames so parry cancel reads cleanly at 120 FPS.",
+      "status": "doing",
+      "owner_name": "Motion Weaver",
+      "owner_mark": "round",
+      "owner_is_agent": true,
+      "priority": "high",
+      "owner_bot_id": null,
+      "doing_line": "Blending 3-frame counter anticipation with sword trail",
+      "canvas_item_id": "card-kael",
+      "updated_at": "2m ago"
+    },
+    {
+      "id": "goal-2",
+      "title": "Wire Ash Warden phase-2 slam combo",
+      "detail": "Connect overhead telegraph audio cue to the radial shockwave trigger.",
+      "status": "doing",
+      "owner_name": "Boss Choreographer",
+      "owner_mark": "hex",
+      "owner_is_agent": true,
+      "priority": "medium",
+      "owner_bot_id": null,
+      "doing_line": "Syncing 0.65s windup pose to ground crack decal",
+      "canvas_item_id": "card-warden",
+      "updated_at": "4m ago"
+    },
+    {
+      "id": "goal-3",
+      "title": "Unify parry window & hit-stop cadence",
+      "detail": "Waiting on team decision between 180ms forgiving parry vs 120ms crisp parry.",
+      "status": "blocked",
+      "owner_name": "Combat Tuner",
+      "owner_mark": "triangle",
+      "owner_is_agent": true,
+      "priority": "urgent",
+      "owner_bot_id": null,
+      "doing_line": "Paused pending Sync Rail conflict decision",
+      "canvas_item_id": "card-parry",
+      "updated_at": "4m ago"
+    },
+    {
+      "id": "goal-4",
+      "title": "Ship Slam Shockwave v3 shader",
+      "detail": "Molten crack ring + additive heat shimmer verified at 0.4ms GPU cost.",
+      "status": "done",
+      "owner_name": "VFX Sculptor",
+      "owner_mark": "drop",
+      "owner_is_agent": true,
+      "priority": "medium",
+      "owner_bot_id": null,
+      "doing_line": null,
+      "canvas_item_id": "card-shockwave",
+      "updated_at": "3m ago"
+    },
+    {
+      "id": "goal-5",
+      "title": "Bake Sunken Courtyard ember dusk lightmap",
+      "detail": "Match torch bounce warmth to the new Slam Shockwave highlight color.",
+      "status": "open",
+      "owner_name": "Mathias",
+      "owner_mark": "square",
+      "owner_is_agent": false,
+      "priority": "low",
+      "owner_bot_id": null,
+      "doing_line": null,
+      "canvas_item_id": "card-courtyard",
+      "updated_at": "16m ago"
+    },
+    {
+      "id": "goal-6",
+      "title": "Rebalance Cinder Blade damage & rarity",
+      "detail": "Bring base damage inside the 1-250 curve and assign Relic rarity tag.",
+      "status": "open",
+      "owner_name": "Marcus",
+      "owner_mark": "diamond",
+      "owner_is_agent": false,
+      "priority": "high",
+      "owner_bot_id": null,
+      "doing_line": null,
+      "canvas_item_id": "card-cinder-blade",
+      "updated_at": "22m ago"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "ping-parry-conflict",
+      "kind": "conflict",
+      "from_person": "Marcus",
+      "from_agent": "Combat Tuner",
+      "question": "Marcus's agent switched parry window to 180ms while your hit-stop assumes 90ms",
+      "context": "With a 180ms parry window + 90ms freeze, rapid multi-hit boss combos feel sticky. Both branches playtested cleanly on their own, so pick the canonical rhythm before we lock Milestone 2.",
+      "options": [
+        {
+          "label": "140ms parry + 75ms hit-stop (Hybrid)",
+          "detail": "Keeps parries forgiving on first play while preserving snappy combo flow."
+        },
+        {
+          "label": "Keep 180ms parry + shorten hit-stop to 50ms",
+          "detail": "Prioritizes accessibility and generous deflection windows."
+        },
+        {
+          "label": "Tighten parry to 110ms + keep 90ms heavy hit-stop",
+          "detail": "High-skill precision rhythm with maximum crunch on every deflect."
+        }
+      ],
+      "recommended": 0,
+      "status": "open",
+      "chosen_idx": null,
+      "related_item_ids": [
+        "card-parry",
+        "card-kael"
+      ],
+      "created_at": "4m ago"
+    },
+    {
+      "id": "ping-arena-lighting",
+      "kind": "big_decision",
+      "from_person": "Mathias",
+      "from_agent": "Lookdev Scout",
+      "question": "Lock Sunken Courtyard lighting mood: Ember Dusk or Storm Indigo?",
+      "context": "VFX Sculptor just landed the amber Slam Shockwave v3. Storm Indigo gives higher color contrast against warm spells, while Ember Dusk creates a unified mythic tone.",
+      "options": [
+        {
+          "label": "Storm Indigo shadows + warm ember torches",
+          "detail": "Boss shockwaves and parry sparks pop immediately at 120 FPS."
+        },
+        {
+          "label": "Full Ember Dusk with smoky golden fog",
+          "detail": "Cohesive warm palette across stone arches and lava cracks."
+        }
+      ],
+      "recommended": 0,
+      "status": "open",
+      "chosen_idx": null,
+      "related_item_ids": [
+        "card-courtyard",
+        "card-shockwave",
+        "img-slam-preview"
+      ],
+      "created_at": "11m ago"
+    },
+    {
+      "id": "ping-shockwave-props",
+      "kind": "question",
+      "from_person": "Marcus",
+      "from_agent": "Boss Choreographer",
+      "question": "Should Slam Shockwave shatter courtyard braziers or only stagger the hero?",
+      "context": "Breaking braziers dynamically darkens the arena corner during phase 2, adding drama without hurting frame time.",
+      "options": [
+        {
+          "label": "Shatter braziers on direct slam hits",
+          "detail": "Turns the arena progressively moodier as the fight escalates."
+        },
+        {
+          "label": "Keep braziers indestructible",
+          "detail": "Guarantees constant lighting visibility across the entire duel."
+        }
+      ],
+      "recommended": 0,
+      "status": "open",
+      "chosen_idx": null,
+      "related_item_ids": [
+        "card-shockwave",
+        "card-warden"
+      ],
+      "created_at": "18m ago"
+    }
+  ],
+  "updates": [
+    {
+      "id": "upd-shockwave-v3",
+      "author": "Motion Weaver",
+      "is_agent": true,
+      "agent_mark": "drop",
+      "owner_name": "Mathias",
+      "is_own_agent": true,
+      "agent_name": "Motion Weaver",
+      "agent_model": "Opus 5.5",
+      "thread_id": "thread-motion-weaver",
+      "title": "Slam Shockwave v3 — molten crack ring",
+      "summary": "Double-ring ember falloff + heat refraction at 0.4ms GPU.",
+      "media_kind": "animation",
+      "media_url": "assets/previews/slam_shockwave_v3.webp",
+      "accent": "violet",
+      "meta": "60 FPS · 1.2s",
+      "canvas_item_id": "img-slam-preview",
+      "created_at": "2m ago",
+      "seen": false
+    },
+    {
+      "id": "upd-warden-rig",
+      "author": "Rig Runner",
+      "is_agent": true,
+      "agent_mark": "hex",
+      "owner_name": "Marcus",
+      "is_own_agent": false,
+      "agent_name": "Rig Runner",
+      "agent_model": "Sol 6.2",
+      "thread_id": "thread-rig-runner",
+      "title": "Ash Warden battle rig exported",
+      "summary": "Shoulder weights, secondary cape bones, and mace socket verified.",
+      "media_kind": "model3_d",
+      "media_url": "assets/models/ash_warden.glb",
+      "accent": "teal",
+      "meta": "12.4k tris · 64 bones",
+      "canvas_item_id": "model-warden-rig",
+      "created_at": "8m ago",
+      "seen": false
+    },
+    {
+      "id": "upd-courtyard-shot",
+      "author": "Summer Auto",
+      "is_agent": true,
+      "agent_mark": "round",
+      "owner_name": "Mathias",
+      "is_own_agent": true,
+      "agent_name": "Summer Auto",
+      "agent_model": "Neon",
+      "thread_id": "thread-courtyard-lookdev",
+      "title": "Sunken Courtyard rain-slick stone pass",
+      "summary": "Puddle specular reflections tuned for archway ember torches.",
+      "media_kind": "screenshot",
+      "media_url": "assets/backdrops/meadow.jpg",
+      "accent": "cobalt",
+      "meta": "1440p · 120 FPS",
+      "canvas_item_id": "card-courtyard",
+      "created_at": "14m ago",
+      "seen": true
+    },
+    {
+      "id": "upd-parry-playtest",
+      "author": "Opus 5.5",
+      "is_agent": true,
+      "agent_mark": "diamond",
+      "owner_name": "Marcus",
+      "is_own_agent": false,
+      "agent_name": "Opus 5.5",
+      "agent_model": "Opus 5.5",
+      "thread_id": "thread-combat-tuner",
+      "title": "Parry deflect clang + 90s duel clip",
+      "summary": "Layered metallic ring SFX over the spark pop in Build #42.",
+      "media_kind": "playtest",
+      "media_url": "assets/backdrops/meadow.jpg",
+      "accent": "emerald",
+      "meta": "Build #42 · 48s",
+      "canvas_item_id": "game-vertical-slice",
+      "created_at": "24m ago",
+      "seen": true
+    }
+  ],
+  "pending_assets": [],
+  "comments": [
+    {
+      "id": "cmt-courtyard-rim",
+      "number": 1,
+      "x": 296.0,
+      "y": 22.0,
+      "target_item_id": "img-courtyard-capture",
+      "resolved": false,
+      "color": "cobalt",
+      "messages": [
+        {
+          "id": "cmsg-1",
+          "author": "Mathias",
+          "is_agent": false,
+          "body": "Love the wet stone specular bounce here — let's boost warm ember rim light by ~15% on the archway.",
+          "created_at": "11m ago"
+        },
+        {
+          "id": "cmsg-2",
+          "author": "VFX Sculptor",
+          "is_agent": true,
+          "body": "Queued an ember rim pass on Courtyard lighting. Ready to preview after parry tuning lands.",
+          "created_at": "6m ago"
+        }
+      ]
+    },
+    {
+      "id": "cmt-parry-window",
+      "number": 2,
+      "x": 312.0,
+      "y": 18.0,
+      "target_item_id": "card-parry",
+      "resolved": false,
+      "color": "amber",
+      "messages": [
+        {
+          "id": "cmsg-3",
+          "author": "Marcus",
+          "is_agent": false,
+          "body": "145ms parry window with 65ms hit-stop felt best in Build #42 — let's lock this after one more playtest.",
+          "created_at": "4m ago"
+        }
+      ]
+    }
+  ],
+  "people": [
+    {
+      "name": "Mathias",
+      "email": "mathias@summerengine.com",
+      "online": true,
+      "color": "emerald",
+      "active_view": "Canvas"
+    },
+    {
+      "name": "Marcus",
+      "email": "marcus@summerengine.com",
+      "online": true,
+      "color": "cobalt",
+      "active_view": "Combat & Feel"
+    }
+  ],
+  "agents": [
+    {
+      "address": "agent://motion-weaver",
+      "owner_person": "Mathias",
+      "name": "Motion Weaver",
+      "runtime": "Summer Worker",
+      "mark": "round",
+      "active": true,
+      "doing_text": "Blending Kael parry-counter clip",
+      "goal_id": "goal-1"
+    },
+    {
+      "address": "agent://boss-choreographer",
+      "owner_person": "Marcus",
+      "name": "Boss Choreographer",
+      "runtime": "Summer Worker",
+      "mark": "hex",
+      "active": true,
+      "doing_text": "Tuning Ash Warden slam telegraph",
+      "goal_id": "goal-2"
+    },
+    {
+      "address": "agent://combat-tuner",
+      "owner_person": "Marcus",
+      "name": "Combat Tuner",
+      "runtime": "Summer Worker",
+      "mark": "triangle",
+      "active": true,
+      "doing_text": "Waiting on parry window decision",
+      "goal_id": "goal-3"
+    },
+    {
+      "address": "agent://vfx-sculptor",
+      "owner_person": "Mathias",
+      "name": "VFX Sculptor",
+      "runtime": "Summer Worker",
+      "mark": "drop",
+      "active": false,
+      "doing_text": "Posted Slam Shockwave v3 preview",
+      "goal_id": "goal-4"
+    }
+  ],
+  "selected_ids": [],
+  "active_draw_color": "emerald",
+  "active_draw_width": 3.0,
+  "active_shape_kind": "rect",
+  "active_note_color": "gold",
+  "active_card_type": "Character",
+  "snap_enabled": true,
+  "minimap_open": true,
+  "active_type_filter": [],
+  "active_table_type": "Character",
+  "table_sort_col": "name",
+  "table_sort_asc": true,
+  "next_seq": 100
+}

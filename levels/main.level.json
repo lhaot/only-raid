@@ -1,0 +1,488 @@
+{
+  "schema": "summer.three.level.v1",
+  "name": "only-raid",
+  "template": "blank",
+  "spawn": {
+    "position": [
+      0,
+      0,
+      8.4
+    ],
+    "rotation": [
+      0,
+      3.141592653589793,
+      0
+    ]
+  },
+  "camera": {
+    "position": [
+      0,
+      21,
+      19
+    ],
+    "target": [
+      0,
+      1.0,
+      0
+    ],
+    "fov": 46
+  },
+  "environment": {
+    "background": "#07080a",
+    "fogColor": "#07080a",
+    "fogNear": 26,
+    "fogFar": 60,
+    "sun": {
+      "color": "#ffe4c2",
+      "intensity": 2.4,
+      "position": [
+        14,
+        24,
+        10
+      ]
+    },
+    "hemisphere": {
+      "skyColor": "#5d6d8f",
+      "groundColor": "#0c0c10",
+      "intensity": 0.62
+    },
+    "rimLight": {
+      "color": "#6f86ff",
+      "intensity": 0.85,
+      "position": [
+        -16,
+        9,
+        -14
+      ]
+    }
+  },
+  "entities": [
+    {
+      "id": "arena_floor",
+      "name": "ArenaFloor",
+      "kind": "floor_disc",
+      "tags": [
+        "ground"
+      ],
+      "position": [
+        0,
+        -0.4,
+        0
+      ],
+      "params": {
+        "radius": 28,
+        "height": 0.8,
+        "color": "#111216",
+        "roughness": 0.96,
+        "metalness": 0.12
+      }
+    },
+    {
+      "id": "boundary_ring",
+      "name": "BoundaryRing",
+      "kind": "ring",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        0,
+        0.012,
+        0
+      ],
+      "params": {
+        "innerRadius": 15.05,
+        "outerRadius": 15.2,
+        "accent": "#ffb35c",
+        "opacity": 0.55
+      }
+    },
+    {
+      "id": "mid_ring",
+      "name": "MidRing",
+      "kind": "ring",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        0,
+        0.011,
+        0
+      ],
+      "params": {
+        "innerRadius": 7.3,
+        "outerRadius": 7.38,
+        "accent": "#ffb35c",
+        "opacity": 0.13
+      }
+    },
+    {
+      "id": "cool_ring",
+      "name": "CoolRing",
+      "kind": "ring",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        0,
+        0.011,
+        0
+      ],
+      "params": {
+        "innerRadius": 10.6,
+        "outerRadius": 10.65,
+        "accent": "#8fe8ff",
+        "opacity": 0.09
+      }
+    },
+    {
+      "id": "outer_ring",
+      "name": "OuterRing",
+      "kind": "ring",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        0,
+        0.01,
+        0
+      ],
+      "params": {
+        "innerRadius": 18.1,
+        "outerRadius": 18.17,
+        "accent": "#ffb35c",
+        "opacity": 0.12
+      }
+    },
+    {
+      "id": "center_sigil",
+      "name": "CenterSigil",
+      "kind": "sigil",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        0,
+        0.014,
+        0
+      ],
+      "params": {
+        "radius": 2.95,
+        "spokes": 8,
+        "accent": "#ffb35c",
+        "opacity": 0.3
+      }
+    },
+    {
+      "id": "pylon_1",
+      "name": "Pylon1",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        0.0,
+        0,
+        18.6
+      ],
+      "rotation": [
+        0,
+        3.1416,
+        0
+      ],
+      "params": {
+        "height": 4.0,
+        "width": 0.5,
+        "color": "#15161b",
+        "accent": "#ffb35c",
+        "roughness": 0.55,
+        "metalness": 0.5
+      }
+    },
+    {
+      "id": "pylon_2",
+      "name": "Pylon2",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        13.152,
+        0,
+        13.152
+      ],
+      "rotation": [
+        0,
+        3.927,
+        0
+      ],
+      "params": {
+        "height": 4.0,
+        "width": 0.5,
+        "color": "#15161b",
+        "accent": "#ffb35c",
+        "roughness": 0.55,
+        "metalness": 0.5
+      }
+    },
+    {
+      "id": "pylon_3",
+      "name": "Pylon3",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        18.6,
+        0,
+        0.0
+      ],
+      "rotation": [
+        0,
+        4.7124,
+        0
+      ],
+      "params": {
+        "height": 4.0,
+        "width": 0.5,
+        "color": "#15161b",
+        "accent": "#ffb35c",
+        "roughness": 0.55,
+        "metalness": 0.5
+      }
+    },
+    {
+      "id": "pylon_4",
+      "name": "Pylon4",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        13.152,
+        0,
+        -13.152
+      ],
+      "rotation": [
+        0,
+        5.4978,
+        0
+      ],
+      "params": {
+        "height": 4.0,
+        "width": 0.5,
+        "color": "#15161b",
+        "accent": "#ffb35c",
+        "roughness": 0.55,
+        "metalness": 0.5
+      }
+    },
+    {
+      "id": "pylon_5",
+      "name": "Pylon5",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        0.0,
+        0,
+        -18.6
+      ],
+      "rotation": [
+        0,
+        6.2832,
+        0
+      ],
+      "params": {
+        "height": 4.0,
+        "width": 0.5,
+        "color": "#15161b",
+        "accent": "#ffb35c",
+        "roughness": 0.55,
+        "metalness": 0.5
+      }
+    },
+    {
+      "id": "pylon_6",
+      "name": "Pylon6",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        -13.152,
+        0,
+        -13.152
+      ],
+      "rotation": [
+        0,
+        7.0686,
+        0
+      ],
+      "params": {
+        "height": 4.0,
+        "width": 0.5,
+        "color": "#15161b",
+        "accent": "#ffb35c",
+        "roughness": 0.55,
+        "metalness": 0.5
+      }
+    },
+    {
+      "id": "pylon_7",
+      "name": "Pylon7",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        -18.6,
+        0,
+        -0.0
+      ],
+      "rotation": [
+        0,
+        7.854,
+        0
+      ],
+      "params": {
+        "height": 4.0,
+        "width": 0.5,
+        "color": "#15161b",
+        "accent": "#ffb35c",
+        "roughness": 0.55,
+        "metalness": 0.5
+      }
+    },
+    {
+      "id": "pylon_8",
+      "name": "Pylon8",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        -13.152,
+        0,
+        13.152
+      ],
+      "rotation": [
+        0,
+        8.6394,
+        0
+      ],
+      "params": {
+        "height": 4.0,
+        "width": 0.5,
+        "color": "#15161b",
+        "accent": "#ffb35c",
+        "roughness": 0.55,
+        "metalness": 0.5
+      }
+    },
+    {
+      "id": "monolith_1",
+      "name": "Monolith1",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        18.385,
+        0,
+        18.385
+      ],
+      "rotation": [
+        0,
+        3.927,
+        0
+      ],
+      "params": {
+        "height": 7.5,
+        "width": 1.0,
+        "color": "#0e0f13",
+        "accent": "#ff9d4d",
+        "roughness": 0.7,
+        "metalness": 0.35
+      }
+    },
+    {
+      "id": "monolith_2",
+      "name": "Monolith2",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        18.385,
+        0,
+        -18.385
+      ],
+      "rotation": [
+        0,
+        5.4978,
+        0
+      ],
+      "params": {
+        "height": 7.5,
+        "width": 1.0,
+        "color": "#0e0f13",
+        "accent": "#ff9d4d",
+        "roughness": 0.7,
+        "metalness": 0.35
+      }
+    },
+    {
+      "id": "monolith_3",
+      "name": "Monolith3",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        -18.385,
+        0,
+        -18.385
+      ],
+      "rotation": [
+        0,
+        7.0686,
+        0
+      ],
+      "params": {
+        "height": 7.5,
+        "width": 1.0,
+        "color": "#0e0f13",
+        "accent": "#ff9d4d",
+        "roughness": 0.7,
+        "metalness": 0.35
+      }
+    },
+    {
+      "id": "monolith_4",
+      "name": "Monolith4",
+      "kind": "pylon",
+      "tags": [
+        "deco"
+      ],
+      "position": [
+        -18.385,
+        0,
+        18.385
+      ],
+      "rotation": [
+        0,
+        8.6394,
+        0
+      ],
+      "params": {
+        "height": 7.5,
+        "width": 1.0,
+        "color": "#0e0f13",
+        "accent": "#ff9d4d",
+        "roughness": 0.7,
+        "metalness": 0.35
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "engine": "threejs",
+  "entry": "src/main.ts",
+  "levels": ["levels/main.level.json"],
+  "webzip": {
+    "base": "./",
+    "crossOriginIsolated": false
+  }
+}
