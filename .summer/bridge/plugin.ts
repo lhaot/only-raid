@@ -1,7 +1,11 @@
-import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import path from 'node:path';
 import type { ModuleNode, Plugin, ViteDevServer } from 'vite';
+import {
+  createLevelPersistence,
+  normalizeSha,
+  resolveSafeLevelPath,
+  toRelPath,
+} from './level_persistence';
 
 export type WireViewportMode = 'play' | 'scene_3d' | 'scene_2d';
 export type WireShadingMode = 'shaded' | 'wireframe' | 'unlit';
@@ -65,7 +69,7 @@ interface WaitingPoll {
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const MAX_LOG_RING = 250;
-const DEFAULT_RPC_TIMEOUT_MS = 3000;
+const DEFAULT_RPC_TIMEOUT_MS = 8000;
 const POLL_HOLD_MS = 220;
 const CLIENT_LIVE_WINDOW_MS = 10_000;
 
@@ -155,216 +159,31 @@ function asRecord(value: unknown): Record<string, unknown> {
   return {};
 }
 
+interface HistoryRequestRecord {
+  seq: number;
+  direction: 'undo' | 'redo';
+}
+
+const MAX_HISTORY_QUEUE = 32;
+
 export function summerThreeBridgePlugin(): Plugin {
   let hmrPaused = false;
   let pendingFullReload = false;
   const pendingLevels = new Set<string>();
   const pendingPublicAssets = new Set<string>();
   const pendingModules = new Set<ModuleNode>();
-  const selfWrittenLevels = new Map<string, number>();
+  const levelPersistence = createLevelPersistence();
+  const {
+    historyCommits,
+    armSelfWrittenLevel,
+    disarmSelfWrittenLevel,
+    isRecentSelfWrite,
+    persistLevelEdit,
+  } = levelPersistence;
+  let nextHistoryReqSeq = 1;
+  const historyRequests: HistoryRequestRecord[] = [];
   let activeServer: ViteDevServer | null = null;
   let buildError: string | null = null;
-
-  const toRelPath = (root: string, absFile: string): string =>
-    path.relative(root, absFile).replace(/\\/g, '/').replace(/^\.\//, '');
-
-  const isRecentSelfWrite = (relPath: string): boolean => {
-    const clean = relPath.replace(/\\/g, '/').replace(/^\.\//, '');
-    const expiresAt = selfWrittenLevels.get(clean);
-    if (expiresAt === undefined) return false;
-    if (Date.now() > expiresAt) {
-      selfWrittenLevels.delete(clean);
-      return false;
-    }
-    return true;
-  };
-
-  const resolveSafeLevelPath = (root: string, rawScenePath: string): { abs: string; rel: string } | null => {
-    const cleaned = rawScenePath.trim().replace(/\\/g, '/').replace(/^\/+/, '').replace(/^\.\//, '');
-    if (!cleaned || !cleaned.toLowerCase().endsWith('.level.json')) return null;
-    if (cleaned.split('/').some((seg) => seg === '..' || seg === '.' || seg.length === 0)) {
-      return null;
-    }
-    const rootAbs = path.resolve(root);
-    const targetAbs = path.resolve(rootAbs, cleaned);
-    if (!targetAbs.startsWith(`${rootAbs}${path.sep}`)) return null;
-    return { abs: targetAbs, rel: toRelPath(rootAbs, targetAbs) };
-  };
-
-  const roundVec3 = (arr: unknown): [number, number, number] | null => {
-    if (!Array.isArray(arr) || arr.length < 3) return null;
-    const x = Number(arr[0]);
-    const y = Number(arr[1]);
-    const z = Number(arr[2]);
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
-    return [
-      Math.round(x * 10_000) / 10_000,
-      Math.round(y * 10_000) / 10_000,
-      Math.round(z * 10_000) / 10_000,
-    ];
-  };
-
-  const persistLevelEdit = (
-    root: string,
-    body: Record<string, unknown>,
-    fallbackScene: string | null,
-  ): { ok: boolean; saved: boolean; scene_path?: string; error?: string } => {
-    const rawScene =
-      typeof body.scene_path === 'string' && body.scene_path.trim().length > 0
-        ? body.scene_path
-        : (fallbackScene ?? 'levels/main.level.json');
-    const resolved = resolveSafeLevelPath(root, rawScene);
-    if (!resolved) {
-      return { ok: false, saved: false, error: `invalid level scene path: ${rawScene}` };
-    }
-    if (!fs.existsSync(resolved.abs)) {
-      return { ok: false, saved: false, error: `level file not found: ${resolved.rel}` };
-    }
-
-    let manifest: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(fs.readFileSync(resolved.abs, 'utf8'));
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return { ok: false, saved: false, error: 'level manifest is not a JSON object' };
-      }
-      manifest = parsed as Record<string, unknown>;
-    } catch (err) {
-      return {
-        ok: false,
-        saved: false,
-        error: err instanceof Error ? err.message : 'failed parsing level JSON',
-      };
-    }
-
-    const op = typeof body.op === 'string' ? body.op : 'set_property';
-    const entityId = typeof body.entity_id === 'string' ? body.entity_id.trim() : '';
-    const nodeName = typeof body.node_name === 'string' ? body.node_name.trim() : '';
-    const entities = Array.isArray(manifest.entities)
-      ? (manifest.entities as Array<Record<string, unknown>>)
-      : [];
-
-    const entityIdx = entities.findIndex((entry) => {
-      if (!entry || typeof entry !== 'object') return false;
-      const id = typeof entry.id === 'string' ? entry.id : '';
-      const name = typeof entry.name === 'string' ? entry.name : '';
-      return (entityId.length > 0 && id === entityId) || (nodeName.length > 0 && name === nodeName);
-    });
-
-    const env = asRecord(manifest.environment);
-    const envLightKey =
-      nodeName === 'SunLight'
-        ? 'sun'
-        : nodeName === 'TwilightRimLight'
-          ? 'rimLight'
-          : nodeName === 'SkyHemisphereLight'
-            ? 'hemisphere'
-            : null;
-
-    let mutated = false;
-    if (op === 'remove_node') {
-      if (entityIdx >= 0) {
-        entities.splice(entityIdx, 1);
-        manifest.entities = entities;
-        mutated = true;
-      }
-    } else if (op === 'set_transform') {
-      const pos = roundVec3(body.position);
-      const rot = roundVec3(body.rotation);
-      const scl = roundVec3(body.scale);
-      if (entityIdx >= 0) {
-        const target = entities[entityIdx];
-        if (pos) target.position = pos;
-        if (rot) target.rotation = rot;
-        if (scl) target.scale = scl;
-        mutated = Boolean(pos || rot || scl);
-      } else if (envLightKey && env[envLightKey] && typeof env[envLightKey] === 'object') {
-        const lightRec = asRecord(env[envLightKey]);
-        if (pos && envLightKey !== 'hemisphere') {
-          lightRec.position = pos;
-          env[envLightKey] = lightRec;
-          manifest.environment = env;
-          mutated = true;
-        }
-      }
-    } else if (op === 'set_property') {
-      const prop = typeof body.property === 'string' ? body.property.trim() : '';
-      const val = body.value;
-      if (entityIdx >= 0) {
-        const target = entities[entityIdx];
-        if (prop === 'position') {
-          const v = roundVec3(val);
-          if (v) {
-            target.position = v;
-            mutated = true;
-          }
-        } else if (prop === 'rotation') {
-          const v = roundVec3(val);
-          if (v) {
-            target.rotation = v;
-            mutated = true;
-          }
-        } else if (prop === 'rotation_degrees') {
-          const deg = roundVec3(val);
-          if (deg) {
-            const rad: [number, number, number] = [
-              Math.round(((deg[0] * Math.PI) / 180) * 10_000) / 10_000,
-              Math.round(((deg[1] * Math.PI) / 180) * 10_000) / 10_000,
-              Math.round(((deg[2] * Math.PI) / 180) * 10_000) / 10_000,
-            ];
-            target.rotation = rad;
-            mutated = true;
-          }
-        } else if (prop === 'scale') {
-          const v = roundVec3(val);
-          if (v) {
-            target.scale = v;
-            mutated = true;
-          }
-        } else if (prop === 'visible' && typeof val === 'boolean') {
-          target.visible = val;
-          mutated = true;
-        } else if (prop) {
-          const paramsRec = asRecord(target.params);
-          paramsRec[prop] = val;
-          target.params = paramsRec;
-          mutated = true;
-        }
-      } else if (envLightKey && env[envLightKey] && typeof env[envLightKey] === 'object') {
-        const lightRec = asRecord(env[envLightKey]);
-        if ((prop === 'light_energy' || prop === 'intensity') && typeof val === 'number' && Number.isFinite(val)) {
-          lightRec.intensity = Math.round(val * 10_000) / 10_000;
-          mutated = true;
-        } else if (prop === 'position' && envLightKey !== 'hemisphere') {
-          const v = roundVec3(val);
-          if (v) {
-            lightRec.position = v;
-            mutated = true;
-          }
-        } else if (prop === 'visible' && typeof val === 'boolean') {
-          lightRec.visible = val;
-          mutated = true;
-        } else if (prop === 'color' && typeof val === 'string') {
-          lightRec.color = val;
-          mutated = true;
-        }
-        if (mutated) {
-          env[envLightKey] = lightRec;
-          manifest.environment = env;
-        }
-      }
-    }
-
-    if (!mutated) {
-      return { ok: true, saved: false, scene_path: resolved.rel };
-    }
-
-    selfWrittenLevels.set(resolved.rel, Date.now() + 2500);
-    const tmpPath = `${resolved.abs}.summer-tmp`;
-    const serialized = `${JSON.stringify(manifest, null, 2)}\n`;
-    fs.writeFileSync(tmpPath, serialized, 'utf8');
-    fs.renameSync(tmpPath, resolved.abs);
-    return { ok: true, saved: true, scene_path: resolved.rel };
-  };
 
   const flushBufferedHmr = (server: ViteDevServer): { kind: string; count: number } => {
     const hadFull = pendingFullReload || pendingModules.size > 0;
@@ -415,7 +234,7 @@ export function summerThreeBridgePlugin(): Plugin {
         for (const mod of ctx.modules) {
           ctx.server.moduleGraph.invalidateModule(mod);
         }
-        if (isRecentSelfWrite(rel)) {
+        if (isRecentSelfWrite(ctx.server.config.root, rel)) {
           return [];
         }
         if (hmrPaused) {
@@ -668,7 +487,39 @@ export function summerThreeBridgePlugin(): Plugin {
         if (method === 'GET' && pathname === '/_summer_bridge/state') {
           state.connected = isClientAlive();
           state.build_error = buildError;
-          sendJson(res, 200, state);
+          const histAfterRaw = Number(parsedUrl.searchParams.get('history_after') ?? '0');
+          const histAfter = Number.isFinite(histAfterRaw) ? Math.max(0, Math.floor(histAfterRaw)) : 0;
+          const reqAfterRaw = Number(parsedUrl.searchParams.get('req_after') ?? '0');
+          const reqAfter = Number.isFinite(reqAfterRaw) ? Math.max(0, Math.floor(reqAfterRaw)) : 0;
+          while (historyCommits.length > 0 && historyCommits[0].seq <= histAfter) {
+            historyCommits.shift();
+          }
+          while (historyRequests.length > 0 && historyRequests[0].seq <= reqAfter) {
+            historyRequests.shift();
+          }
+          sendJson(res, 200, {
+            ...state,
+            history_commits: historyCommits,
+            history_requests: historyRequests,
+          });
+          return;
+        }
+
+        if (method === 'POST' && pathname === '/_summer_bridge/request_history') {
+          readJsonBody(req)
+            .then((body) => {
+              const dir = body.direction === 'redo' ? 'redo' : body.direction === 'undo' ? 'undo' : null;
+              if (dir && state.mode !== 'play') {
+                historyRequests.push({ seq: nextHistoryReqSeq++, direction: dir });
+                if (historyRequests.length > MAX_HISTORY_QUEUE) {
+                  historyRequests.splice(0, historyRequests.length - MAX_HISTORY_QUEUE);
+                }
+              }
+              sendJson(res, 200, { ok: true });
+            })
+            .catch(() => {
+              sendJson(res, 400, { ok: false, error: 'invalid request_history payload' });
+            });
           return;
         }
 
@@ -684,7 +535,7 @@ export function summerThreeBridgePlugin(): Plugin {
                 : [];
               const customPaths =
                 customEvent === 'summer:level-updated'
-                  ? rawPaths.filter((p) => !isRecentSelfWrite(p))
+                  ? rawPaths.filter((p) => !isRecentSelfWrite(server.config.root, p))
                   : rawPaths;
               let flushed = { kind: 'none', count: 0 };
               if (
@@ -725,10 +576,51 @@ export function summerThreeBridgePlugin(): Plugin {
           return;
         }
 
+        if (method === 'POST' && pathname === '/_summer_bridge/arm_self_write') {
+          readJsonBody(req)
+            .then((body) => {
+              const rawScene =
+                typeof body.scene_path === 'string' && body.scene_path.trim().length > 0
+                  ? body.scene_path
+                  : (state.active_scene ?? 'levels/main.level.json');
+              const resolved = resolveSafeLevelPath(server.config.root, rawScene);
+              if (!resolved) {
+                sendJson(res, 400, { ok: false, error: `invalid level scene path: ${rawScene}` });
+                return;
+              }
+              const sha = normalizeSha(body.sha);
+              if (body.disarm === true) {
+                disarmSelfWrittenLevel(resolved.rel, sha);
+                sendJson(res, 200, { ok: true, armed: false, scene_path: resolved.rel });
+                return;
+              }
+              armSelfWrittenLevel(resolved.rel, sha);
+              const mods = server.moduleGraph.getModulesByFile(resolved.abs);
+              if (mods) {
+                for (const mod of mods) {
+                  server.moduleGraph.invalidateModule(mod);
+                }
+              }
+              sendJson(res, 200, { ok: true, armed: true, scene_path: resolved.rel, sha });
+            })
+            .catch((err: unknown) => {
+              sendJson(res, 400, {
+                ok: false,
+                error: err instanceof Error ? err.message : 'invalid arm_self_write payload',
+              });
+            });
+          return;
+        }
+
         if (method === 'POST' && pathname === '/_summer_bridge/persist_level') {
           readJsonBody(req)
             .then((body) => {
-              const out = persistLevelEdit(server.config.root, body, state.active_scene);
+              const out = persistLevelEdit(
+                server.config.root,
+                body,
+                state.active_scene,
+                state.mode === 'play',
+              );
               sendJson(res, out.ok ? 200 : 400, out);
             })
             .catch((err: unknown) => {
@@ -928,6 +820,22 @@ export function summerThreeBridgePlugin(): Plugin {
                 return;
               }
               const params = asRecord(body.params);
+              if (rpcMethod === 'scene.reload_after_history') {
+                const rawScene =
+                  typeof params.scene_path === 'string' && params.scene_path.trim().length > 0
+                    ? params.scene_path
+                    : (state.active_scene ?? 'levels/main.level.json');
+                const resolved = resolveSafeLevelPath(server.config.root, rawScene);
+                if (resolved) {
+                  armSelfWrittenLevel(resolved.rel, normalizeSha(params.sha));
+                  const mods = server.moduleGraph.getModulesByFile(resolved.abs);
+                  if (mods) {
+                    for (const mod of mods) {
+                      server.moduleGraph.invalidateModule(mod);
+                    }
+                  }
+                }
+              }
               const isStatefulSetter = updateDesiredFromRpc(rpcMethod, params);
 
               if (isStatefulSetter && !isClientAlive()) {

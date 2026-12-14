@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import type { CombatApi, InputSnapshot } from './types';
-import { clamp, damp, dampAngle, shortestAngle } from './util';
+import { clamp, damp } from './util';
 import { makeFloorGlow } from './glow';
 
 const ATTACK_INTERVAL = 0.34;
 const ATTACK_REACH = 2.5;
-const ATTACK_ARC = (112 * Math.PI) / 180;
 const DASH_SPEED = 25;
 const DASH_TIME = 0.17;
 const DASH_IFRAMES = 0.3;
@@ -41,7 +40,7 @@ export class Player {
   private hitFlash = 0;
   private walkPhase = 0;
 
-  private readonly aim = new THREE.Vector3();
+  private attackBuffer = 0;
   private readonly vel = new THREE.Vector3();
 
   private readonly body: THREE.Group;
@@ -190,6 +189,7 @@ export class Player {
     this.iFrames = 0;
     this.dashTime = 0;
     this.attackCd = 0;
+    this.attackBuffer = 0;
     this.skillCd = 0;
     this.combo = 0;
     this.comboTimer = 0;
@@ -221,7 +221,7 @@ export class Player {
     this.iFrames = 0;
   }
 
-  update(api: CombatApi, input: InputSnapshot, dt: number, aim: { x: number; z: number } | null, hasControl: boolean): void {
+  update(api: CombatApi, input: InputSnapshot, dt: number, hasControl: boolean): void {
     const stats = api.stats;
     this.hitFlash = Math.max(0, this.hitFlash - dt);
     this.iFrames = Math.max(0, this.iFrames - dt);
@@ -245,30 +245,30 @@ export class Player {
       return;
     }
 
-    // Aiming.
-    if (aim) {
-      this.aim.set(aim.x, 0, aim.z);
-    } else {
-      const boss = api.boss;
-      this.aim.set(boss.position.x, 0, boss.position.z);
+    if (hasControl && this.dashTime <= 0 && input.cameraDrag) {
+      this.facing = input.cameraFacing;
     }
-    const adx = this.aim.x - this.position.x;
-    const adz = this.aim.z - this.position.z;
-    if (Math.hypot(adx, adz) > 0.3) {
-      const target = Math.atan2(adx, adz);
-      this.facing = dampAngle(this.facing, target, 22, dt);
-    }
+    const yaw = (input.cameraDrag ? input.cameraFacing : this.facing) - Math.PI;
+    const moveX = hasControl ? input.moveX * Math.cos(yaw) + input.moveZ * Math.sin(yaw) : 0;
+    const moveZ = hasControl ? -input.moveX * Math.sin(yaw) + input.moveZ * Math.cos(yaw) : 0;
 
-    // Skills / potions (independent of movement).
+    // Self-centred skills don't require a target, but face a selected target
+    // when they actually fire. Targeted melee never fires into empty space.
     if (hasControl) {
-      if (input.dash) this.tryDash(api, input);
+      if (input.dash) this.tryDash(api, moveX, moveZ);
       if (input.skill) this.tryPulse(api);
       if (input.limit) this.tryLimit(api);
       if (input.potion) this.tryPotion(api);
+      if (input.basic) this.attackBuffer = 0.25;
+      if (this.attackBuffer > 0 && this.attackCd <= 0 && this.dashTime <= 0) {
+        this.attackBuffer = 0;
+        this.attack(api);
+      } else {
+        this.attackBuffer = Math.max(0, this.attackBuffer - dt);
+      }
+    } else {
+      this.attackBuffer = 0;
     }
-
-    let moveX = hasControl ? input.moveX : 0;
-    let moveZ = hasControl ? input.moveZ : 0;
 
     if (this.dashTime > 0) {
       this.dashTime -= dt;
@@ -288,22 +288,17 @@ export class Player {
       this.moving = Math.hypot(this.vel.x, this.vel.z) > 0.7;
     }
 
-    // Attack.
-    if (hasControl && (input.attackHeld || input.attackPressed) && this.attackCd <= 0 && this.dashTime <= 0) {
-      this.attack(api);
-    }
-
     this.constrain(api);
     this.updateVisuals(api, dt, true);
   }
 
-  private tryDash(api: CombatApi, input: InputSnapshot): void {
+  private tryDash(api: CombatApi, moveX: number, moveZ: number): void {
     if (this.dashReady <= 0 || this.dashTime > 0) return;
     let dx = 0;
     let dz = 0;
-    if (input.moveX !== 0 || input.moveZ !== 0) {
-      dx = input.moveX;
-      dz = input.moveZ;
+    if (moveX !== 0 || moveZ !== 0) {
+      dx = moveX;
+      dz = moveZ;
     } else {
       dx = Math.sin(this.facing);
       dz = Math.cos(this.facing);
@@ -323,28 +318,34 @@ export class Player {
   }
 
   private attack(api: CombatApi): void {
+    const boss = api.boss;
+    if (!api.targetSelected || !boss.alive) {
+      api.ui.hint('没有可攻击的目标', 1.2);
+      return;
+    }
+    const dx = boss.position.x - this.position.x;
+    const dz = boss.position.z - this.position.z;
+    const dist = Math.hypot(dx, dz) - boss.radius;
+    if (dist > ATTACK_REACH) {
+      api.ui.hint('目标超出近战范围', 1.2);
+      return;
+    }
+    if (boss.invulnerable) return;
+    this.faceTarget(api);
+    const angleTo = Math.atan2(dx, dz);
     const stats = api.stats;
     this.attackCd = ATTACK_INTERVAL / Math.max(0.4, stats.attackSpeed);
     this.swingT = 1;
     this.combo = (this.combo % 3) + 1;
     this.comboTimer = 1.15;
     const heavy = this.combo === 3;
-    const reach = ATTACK_REACH + (heavy ? 0.4 : 0);
-    const arc = heavy ? (150 * Math.PI) / 180 : ATTACK_ARC;
 
     api.audio.playSfx('slash');
     if (heavy) {
       api.fx.shockwave(this.position.x, 0, this.position.z, 0x9fe8ff, 0.6, 2.4, 0.22);
     }
 
-    const boss = api.boss;
-    if (!boss.alive) return;
-    const dx = boss.position.x - this.position.x;
-    const dz = boss.position.z - this.position.z;
-    const dist = Math.hypot(dx, dz) - boss.radius;
-    const angleTo = Math.atan2(dx, dz);
-    const off = Math.abs(shortestAngle(this.facing, angleTo));
-    if (dist <= reach && off <= arc / 2) {
+    {
       const base = heavy ? 36 : 25;
       const variance = 0.92 + Math.random() * 0.16;
       const dealt = base * stats.basicMult * (heavy ? 1.15 : 1) * variance;
@@ -364,8 +365,16 @@ export class Player {
     }
   }
 
+  private faceTarget(api: CombatApi): void {
+    if (!api.targetSelected || !api.boss.alive) return;
+    const dx = api.boss.position.x - this.position.x;
+    const dz = api.boss.position.z - this.position.z;
+    if (Math.hypot(dx, dz) > 0.001) this.facing = Math.atan2(dx, dz);
+  }
+
   private tryPulse(api: CombatApi): void {
     if (this.skillCd > 0) return;
+    this.faceTarget(api);
     this.skillCd = PULSE_CD * api.stats.skillCdMult;
     api.audio.playSfx('pulse');
     api.fx.shockwave(this.position.x, 0, this.position.z, 0x9fe8ff, 0.4, PULSE_RADIUS, 0.4);
@@ -386,6 +395,7 @@ export class Player {
 
   private tryLimit(api: CombatApi): void {
     if (this.limit < 100) return;
+    this.faceTarget(api);
     this.limit = 0;
     this.iFrames = Math.max(this.iFrames, 0.85);
     api.audio.playSfx('boom');

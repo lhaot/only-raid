@@ -60,6 +60,7 @@ export interface CombatApi {
   readonly zones: ZoneManager;
   readonly player: Player;
   readonly boss: Boss;
+  readonly targetSelected: boolean;
   readonly stats: PlayerStats;
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;

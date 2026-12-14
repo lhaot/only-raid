@@ -49,6 +49,7 @@ export class Game implements CombatApi {
   state: GameState = 'title';
   tier = 1;
   modifier: TrialModifier | null = null;
+  targetSelected = false;
 
   private time = 0;
   private paused = false;
@@ -78,8 +79,7 @@ export class Game implements CombatApi {
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly ndc = new THREE.Vector2();
-  private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  private readonly aimPoint = new THREE.Vector3();
+  private readonly targetSphere = new THREE.Sphere();
 
   private readonly camBase = new THREE.Vector3(0, 8, 18);
   private readonly camFocus = new THREE.Vector3(0, 2.6, 0);
@@ -87,6 +87,9 @@ export class Game implements CombatApi {
   private readonly desiredFocus = new THREE.Vector3();
   private readonly shakeOffset = new THREE.Vector3();
   private orbitAngle = 0.65;
+  private cameraYaw = 0;
+  private cameraPitch = 0.75;
+  private cameraDistance = 23.6;
 
   constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer) {
     this.scene = scene;
@@ -107,6 +110,9 @@ export class Game implements CombatApi {
       onStart: () => this.startRun(),
       onRetry: () => this.retry(),
       onContinue: () => this.openUpgrades(),
+      onAction: (action) => {
+        if (this.state === 'fighting' && !this.paused) this.input.queueAction(action);
+      },
     });
 
     this.input.onGesture(() => this.audio.start());
@@ -137,16 +143,16 @@ export class Game implements CombatApi {
       side: THREE.DoubleSide,
     });
     this.reticle = new THREE.Group();
-    this.reticle.name = 'AimReticle';
-    const rGeo = new THREE.RingGeometry(0.15, 0.19, 28);
+    this.reticle.name = 'TargetReticle';
+    const rGeo = new THREE.RingGeometry(2.45, 2.56, 64);
     rGeo.rotateX(-Math.PI / 2);
     const rMesh = new THREE.Mesh(rGeo, reticleMat);
     rMesh.position.y = 0.06;
     this.reticle.add(rMesh);
-    const dotGeo = new THREE.CircleGeometry(0.045, 16);
+    const dotGeo = new THREE.CircleGeometry(0.14, 16);
     dotGeo.rotateX(-Math.PI / 2);
     const dot = new THREE.Mesh(dotGeo, reticleMat);
-    dot.position.y = 0.06;
+    dot.position.set(0, 0.06, 2.6);
     this.reticle.add(dot);
     this.reticle.visible = false;
     scene.add(this.reticle);
@@ -227,10 +233,22 @@ export class Game implements CombatApi {
     this.marker = null;
     this.markerRing.visible = false;
     this.zones.clear();
+    this.input.clear();
+    this.targetSelected = false;
+    this.cameraYaw = 0;
+    this.cameraPitch = 0.75;
+    this.cameraDistance = 23.6;
 
     this.player.reset();
     this.player.fullRestore(this.stats.maxHp, this.stats.dashMax, this.stats.potionMax);
     this.boss.reset();
+    this.camFocus.set(lerp(this.player.position.x, this.boss.position.x, 0.2), 1.1,
+      lerp(this.player.position.z, this.boss.position.z, 0.2));
+    this.camBase.set(this.camFocus.x, 1.1 + Math.sin(this.cameraPitch) * this.cameraDistance,
+      this.camFocus.z + Math.cos(this.cameraPitch) * this.cameraDistance);
+    this.camera.position.copy(this.camBase);
+    this.camera.lookAt(this.camFocus);
+    this.camera.updateMatrixWorld();
 
     this.ui.clearResultScreens();
     this.ui.setHudLive(true);
@@ -241,7 +259,7 @@ export class Game implements CombatApi {
     this.ui.banner(`TRIAL ${roman(this.tier)}`, modLine, 2.1);
 
     if (this.tier === 1) {
-      this.hintText = 'WASD 移动 · 鼠标瞄准 · 左键攻击 · 空格闪避 · E 爆发 · R 极限技 · F 药水';
+      this.hintText = '左键选中 / TAB 切换 · 右键旋转视角 · 1 攻击  2 爆发  3 闪避  4 极限技 · SHIFT+1 药水';
       this.hintUntil = this.time + 8;
     } else {
       this.hintUntil = 0;
@@ -277,14 +295,14 @@ export class Game implements CombatApi {
     this.time += raw;
 
     if (this.paused) {
-      const input = this.input.sample(null);
-      if (input.pause) this.togglePause();
+      const input = this.input.sample();
+      if (input.pause || input.deselect) this.togglePause();
       this.audio.update(raw);
       return;
     }
 
-    let aim: { x: number; z: number } | null = this.state === 'fighting' ? this.computeAim() : null;
-    const input = this.input.sample(aim);
+    const input = this.input.sample();
+    if (this.state === 'fighting') this.updateCombatInput(input);
     if (input.muted) {
       const muted = this.audio.toggleMuted();
       this.ui.banner(muted ? 'MUTED' : 'SOUND ON', muted ? '静音' : '恢复声音', 0.9);
@@ -312,13 +330,13 @@ export class Game implements CombatApi {
         this.updateTitle(dt, input);
         break;
       case 'fighting':
-        this.updateFight(dt, raw, input, aim);
+        this.updateFight(dt, raw, input);
         break;
       case 'dying':
-        this.updateDying(dt, raw, input, aim);
+        this.updateDying(dt, raw, input);
         break;
       case 'cleared':
-        this.updateCleared(dt, raw, input, aim);
+        this.updateCleared(dt, raw, input);
         break;
       case 'upgrading':
         this.updateUpgrading(dt, input);
@@ -327,10 +345,16 @@ export class Game implements CombatApi {
 
     this.updateCamera(raw);
     this.fx.update(dt);
-    this.updateReticle(aim);
+    this.updateReticle();
     this.ui.update(this.snapshot());
 
     // Lightweight live state for editor/playtest inspection.
+    this.player.group.userData.facing = this.player.facing;
+    this.player.group.userData.cameraYaw = this.cameraYaw;
+    this.player.group.userData.targetSelected = this.targetSelected;
+    this.player.group.userData.dashReady = this.player.dashReady;
+    this.player.group.userData.potions = this.player.potions;
+    this.player.group.userData.skillCd = this.player.skillCd;
     this.player.group.userData.hp = Math.round(this.player.hp);
     this.player.group.userData.maxHp = Math.round(this.player.maxHp);
     this.player.group.userData.limit = Math.round(this.player.limit);
@@ -347,7 +371,7 @@ export class Game implements CombatApi {
 
   private updateTitle(dt: number, input: InputSnapshot): void {
     this.boss.update(this, dt, false);
-    this.player.update(this, input, dt, null, false);
+    this.player.update(this, input, dt, false);
     this.reticle.visible = false;
     this.markerRing.visible = false;
     this.audio.setIntensity(0.36);
@@ -359,11 +383,10 @@ export class Game implements CombatApi {
     dt: number,
     _raw: number,
     input: InputSnapshot,
-    aim: { x: number; z: number } | null,
   ): void {
     this.fightTime += dt;
     this.processTimers();
-    this.player.update(this, input, dt, aim, true);
+    this.player.update(this, input, dt, true);
     this.boss.update(this, dt, true);
     this.zones.update(dt, this);
     this.updateMarker(dt);
@@ -382,9 +405,8 @@ export class Game implements CombatApi {
     dt: number,
     raw: number,
     input: InputSnapshot,
-    aim: { x: number; z: number } | null,
   ): void {
-    this.player.update(this, input, dt, aim, false);
+    this.player.update(this, input, dt, false);
     this.boss.update(this, dt, false);
     this.deathTimer += raw;
     this.audio.setIntensity(0.2);
@@ -396,7 +418,7 @@ export class Game implements CombatApi {
         time: this.fightTime,
         bossPct: this.boss.hpRatio * 100,
       });
-    } else if (this.deathTimer > 1.1 && (input.limit || input.attackPressed)) {
+    } else if (this.deathTimer > 1.1 && input.retry) {
       this.retry();
     }
   }
@@ -405,9 +427,8 @@ export class Game implements CombatApi {
     dt: number,
     raw: number,
     input: InputSnapshot,
-    aim: { x: number; z: number } | null,
   ): void {
-    this.player.update(this, input, dt, aim, false);
+    this.player.update(this, input, dt, false);
     this.boss.update(this, dt, false);
     this.clearTimer += raw;
     this.audio.setIntensity(0.32);
@@ -427,7 +448,7 @@ export class Game implements CombatApi {
 
   private updateUpgrading(dt: number, input: InputSnapshot): void {
     this.boss.update(this, dt, false);
-    this.player.update(this, input, dt, null, false);
+    this.player.update(this, input, dt, false);
     this.orbitAngle += dt * 0.045;
     this.markerRing.visible = false;
     this.audio.setIntensity(0.42);
@@ -446,6 +467,7 @@ export class Game implements CombatApi {
   private togglePause(): void {
     if (this.state !== 'fighting') return;
     this.paused = !this.paused;
+    if (this.paused) this.input.clear();
     this.ui.showPause(this.paused);
     this.audio.setIntensity(this.paused ? 0.2 : this.boss.phase === 2 ? 1.26 : 1);
   }
@@ -453,6 +475,7 @@ export class Game implements CombatApi {
   playerDied(): void {
     if (this.state !== 'fighting') return;
     this.state = 'dying';
+    this.targetSelected = false;
     this.deathTimer = 0;
     this.deathShown = false;
     this.marker = null;
@@ -466,6 +489,7 @@ export class Game implements CombatApi {
   private onBossDeath(): void {
     if (this.state !== 'fighting') return;
     this.state = 'cleared';
+    this.targetSelected = false;
     this.clearTimer = 0;
     this.clearShown = false;
     this.marker = null;
@@ -588,30 +612,38 @@ export class Game implements CombatApi {
     }
   }
 
-  private computeAim(): { x: number; z: number } | null {
-    const ndc = this.input.pointerNdc();
-    if (!ndc) return null;
-    this.ndc.set(ndc.x, ndc.y);
-    this.raycaster.setFromCamera(this.ndc, this.camera);
-    const hit = this.raycaster.ray.intersectPlane(this.groundPlane, this.aimPoint);
-    if (!hit) return null;
-    const r = Math.hypot(hit.x, hit.z);
-    const max = this.arenaRadius - 0.3;
-    if (r > max) {
-      hit.x *= max / r;
-      hit.z *= max / r;
+  private updateCombatInput(input: InputSnapshot): void {
+    this.cameraYaw -= input.cameraDx * 0.006;
+    this.cameraPitch = clamp(this.cameraPitch + input.cameraDy * 0.005, 0.2, 1.34);
+    this.cameraDistance = clamp(this.cameraDistance + input.zoom * 1.4, 8, 30);
+    input.cameraFacing = this.cameraYaw + Math.PI;
+
+    if (input.deselect) this.targetSelected = false;
+    if (input.selectNext && this.boss.alive) this.targetSelected = true;
+    if (input.selectAt) {
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        this.ndc.set(
+          ((input.selectAt.x - rect.left) / rect.width) * 2 - 1,
+          1 - ((input.selectAt.y - rect.top) / rect.height) * 2,
+        );
+        this.camera.updateMatrixWorld();
+        this.raycaster.setFromCamera(this.ndc, this.camera);
+        // Ignore decorative glow sprites and rings: they extend far beyond the
+        // body and would make clicks on empty ground incorrectly select the boss.
+        this.targetSphere.center.set(this.boss.position.x, 2.7, this.boss.position.z);
+        this.targetSphere.radius = 2.0;
+        this.targetSelected = this.boss.alive && this.raycaster.ray.intersectsSphere(this.targetSphere);
+      }
     }
-    return { x: hit.x, z: hit.z };
+    if (input.basic && !this.targetSelected && this.boss.alive) this.targetSelected = true;
   }
 
-  private updateReticle(aim: { x: number; z: number } | null): void {
-    if (this.state !== 'fighting' || !aim) {
-      this.reticle.visible = false;
-      return;
-    }
-    this.reticle.visible = true;
-    this.reticle.position.set(aim.x, 0, aim.z);
-    this.reticle.rotation.y = this.time * 0.8;
+  private updateReticle(): void {
+    this.reticle.visible = this.state === 'fighting' && this.targetSelected && this.boss.alive;
+    if (!this.reticle.visible) return;
+    this.reticle.position.set(this.boss.position.x, 0, this.boss.position.z);
+    this.reticle.rotation.y = this.time * 0.35;
   }
 
   private updateCamera(dt: number): void {
@@ -645,17 +677,17 @@ export class Game implements CombatApi {
       this.desiredPos.set(this.boss.position.x, 13.5, this.boss.position.z + 10.5);
       lambda = 2;
     } else {
-      this.desiredFocus.set(
-        lerp(this.player.position.x, this.boss.position.x, 0.2),
-        0.9,
-        lerp(this.player.position.z, this.boss.position.z, 0.2),
-      );
+      // A small forward look-ahead keeps the boss and the player's telegraphs
+      // in frame without forcing the camera to face the boss.
+      this.desiredFocus.set(this.player.position.x + Math.sin(this.cameraYaw + Math.PI) * 1.7,
+        1.1, this.player.position.z + Math.cos(this.cameraYaw + Math.PI) * 1.7);
+      const horizontal = Math.cos(this.cameraPitch) * this.cameraDistance;
       this.desiredPos.set(
-        this.desiredFocus.x,
-        19.5,
-        this.desiredFocus.z + 14.5,
+        this.desiredFocus.x + Math.sin(this.cameraYaw) * horizontal,
+        this.desiredFocus.y + Math.sin(this.cameraPitch) * this.cameraDistance,
+        this.desiredFocus.z + Math.cos(this.cameraYaw) * horizontal,
       );
-      lambda = 5.5;
+      lambda = 12;
     }
 
     this.camFocus.lerp(this.desiredFocus, 1 - Math.exp(-lambda * dt));
@@ -714,6 +746,7 @@ export class Game implements CombatApi {
           : this.player.dashRecharge / Math.max(0.001, this.player.dashRechargeTotal),
       skillCd: this.player.skillCd,
       skillCdMax: 9 * this.stats.skillCdMult,
+      targetSelected: this.targetSelected,
       bossHp: this.boss.hp,
       bossMax: this.boss.maxHp,
       bossPhase: this.boss.phase,

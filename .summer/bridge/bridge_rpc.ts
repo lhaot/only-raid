@@ -99,18 +99,20 @@ function frameCameraOnBox(cam: THREE.Camera, box: THREE.Box3, margin: number): v
   cam.updateMatrixWorld();
 }
 
-async function persistLevelMutation(payload: Record<string, unknown>): Promise<boolean> {
+async function persistLevelMutation(
+  payload: Record<string, unknown>,
+): Promise<{ saved: boolean; history_commit?: unknown }> {
   try {
     const resp = await fetch('/_summer_bridge/persist_level', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    if (!resp.ok) return false;
-    const data = (await resp.json()) as { saved?: boolean };
-    return Boolean(data.saved);
+    if (!resp.ok) return { saved: false };
+    const data = (await resp.json()) as { saved?: boolean; history_commit?: unknown };
+    return { saved: Boolean(data.saved), history_commit: data.history_commit };
   } catch {
-    return false;
+    return { saved: false };
   }
 }
 
@@ -912,8 +914,11 @@ export function createRpcHandler(
 
         obj.updateMatrixWorld(true);
         camera.updateHelpersVisibility();
-        const shouldSave = params.save !== false;
-        const saved = shouldSave
+        const resolvedPath = state.objectToPath.get(obj) ?? nodePath;
+        const customLabel =
+          typeof params.undo_label === 'string' ? params.undo_label.trim() : '';
+        const shouldSave = state.mode !== 'play' && params.save !== false;
+        const persisted = shouldSave
           ? await persistLevelMutation({
               scene_path: state.activeScene ?? 'levels/main.level.json',
               op: 'set_property',
@@ -922,17 +927,22 @@ export function createRpcHandler(
               node_name: obj.name || undefined,
               property: prop,
               value: val,
+              undo_label: customLabel || undefined,
+              before_selected: state.selectedPath ?? undefined,
+              after_selected: state.selectedPath ?? undefined,
+              merge_key: customLabel ? undefined : `${resolvedPath}::${prop}`,
             })
-          : false;
+          : { saved: false };
         rebuildTree();
         void sync.pushState(true);
         return {
           ok: true,
-          node_path: state.objectToPath.get(obj) ?? nodePath,
+          node_path: resolvedPath,
           property: prop,
           value: val,
-          saved,
+          saved: persisted.saved,
           scene_path: state.activeScene,
+          ...(persisted.history_commit ? { history_commit: persisted.history_commit } : {}),
         };
       }
 
@@ -957,6 +967,7 @@ export function createRpcHandler(
           typeof obj.userData?.entityId === 'string' ? obj.userData.entityId : undefined;
         const nodeName = obj.name || undefined;
 
+        const beforeSelected = state.selectedPath ?? undefined;
         const selectedObj = state.selectedPath
           ? (state.pathToObject.get(state.selectedPath) ?? null)
           : null;
@@ -967,23 +978,54 @@ export function createRpcHandler(
         obj.parent?.remove(obj);
         disposeObjectSubtree(obj);
 
-        const shouldSave = params.save !== false;
-        const saved = shouldSave
+        const shouldSave = state.mode !== 'play' && params.save !== false;
+        const persisted = shouldSave
           ? await persistLevelMutation({
               scene_path: state.activeScene ?? 'levels/main.level.json',
               op: 'remove_node',
               entity_id: entityId,
               node_name: nodeName,
+              before_selected: beforeSelected,
+              after_selected: state.selectedPath ?? undefined,
             })
-          : false;
+          : { saved: false };
         rebuildTree();
         camera.updateHelpersVisibility();
         void sync.pushState(true);
         return {
           ok: true,
           removed_path: resolvedPath,
-          saved,
+          saved: persisted.saved,
           scene_path: state.activeScene,
+          ...(persisted.history_commit ? { history_commit: persisted.history_commit } : {}),
+        };
+      }
+
+      case 'scene.reload_after_history': {
+        if (state.mode === 'play') {
+          throw new Error('Stop Play mode before undoing or redoing scene edits.');
+        }
+        const scenePath =
+          typeof params.scene_path === 'string' && params.scene_path.trim().length > 0
+            ? params.scene_path.trim()
+            : (state.activeScene ?? 'levels/main.level.json');
+        const selectedPath =
+          typeof params.selected_path === 'string' && params.selected_path.trim().length > 0
+            ? params.selected_path.trim()
+            : null;
+        state.activeScene = scenePath;
+        if (options.loadScene) {
+          await options.loadScene(scenePath);
+        }
+        rebuildTree();
+        state.selectedPath =
+          selectedPath && state.pathToObject.has(selectedPath) ? selectedPath : null;
+        camera.updateHelpersVisibility();
+        void sync.pushState(true);
+        return {
+          ok: true,
+          scene_path: state.activeScene,
+          node_path: state.selectedPath ?? '',
         };
       }
 

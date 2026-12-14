@@ -1,11 +1,11 @@
 # GameSoul
 
 ## Vision
-A ff14boss副本 game inspired by ff14, 魔兽世界, Dota2的迷乱奇景模式.
+A ff14boss副本 game inspired by ff14, 魔兽世界, Dota2的迷乱奇景模式i, Hades.
 
 ## Genre and Style
 - **Type**: ff14boss副本
-- **Inspirations**: ff14, 魔兽世界, Dota2的迷乱奇景模式
+- **Inspirations**: ff14, 魔兽世界, Dota2的迷乱奇景模式, Hades
 - **What makes it unique**: Still discovering
 
 ## Look and Feel

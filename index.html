@@ -239,6 +239,14 @@
         align-items: center;
       }
 
+      .target-status {
+        margin-top: 5px;
+        font-size: 9px;
+        letter-spacing: 0.15em;
+        color: rgba(242, 239, 233, 0.42);
+      }
+      .target-status.is-selected { color: #9fe8ff; }
+
       .boss__name {
         display: flex;
         align-items: baseline;
@@ -454,13 +462,18 @@
         right: 30px;
         bottom: 28px;
         display: flex;
-        gap: 12px;
+        gap: 8px;
+        pointer-events: none;
       }
+      .hud.is-live .skills { pointer-events: auto; }
 
       .skill {
         position: relative;
         width: 58px;
         height: 58px;
+        padding: 0;
+        font-family: inherit;
+        cursor: pointer;
         border: 1px solid var(--line);
         background: rgba(8, 9, 11, 0.32);
         backdrop-filter: blur(2px);
@@ -472,6 +485,8 @@
         overflow: hidden;
         transition: border-color 160ms ease, box-shadow 160ms ease;
       }
+
+      .skill:hover, .skill:focus-visible { border-color: rgba(159, 232, 255, 0.85); outline: none; }
 
       .skill__glyph {
         font-size: 16px;
@@ -1075,11 +1090,12 @@
         }
         .player {
           left: 18px;
-          bottom: 18px;
-          width: 42vw;
+          bottom: 78px;
+          width: min(240px, 42vw);
         }
         .skills {
-          right: 18px;
+          left: 18px;
+          right: auto;
           bottom: 18px;
           gap: 8px;
         }

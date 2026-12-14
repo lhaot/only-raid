@@ -12,6 +12,8 @@ function snapValue(val: number, step: number): number {
 async function persistObjectTransform(
   scenePath: string | null,
   obj: THREE.Object3D,
+  toolMode: string,
+  selectedPath: string | null,
 ): Promise<void> {
   const entityId = typeof obj.userData?.entityId === 'string' ? obj.userData.entityId : undefined;
   const nodeName = obj.name || undefined;
@@ -23,8 +25,11 @@ async function persistObjectTransform(
       body: JSON.stringify({
         scene_path: scenePath ?? 'levels/main.level.json',
         op: 'set_transform',
+        tool_mode: toolMode,
         entity_id: entityId,
         node_name: nodeName,
+        before_selected: selectedPath ?? undefined,
+        after_selected: selectedPath ?? undefined,
         position: vec3Tuple(obj.position),
         rotation: vec3Tuple(new THREE.Vector3(obj.rotation.x, obj.rotation.y, obj.rotation.z)),
         scale: vec3Tuple(obj.scale),
@@ -33,6 +38,14 @@ async function persistObjectTransform(
   } catch {
     // Ignore transient network errors if dev server is restarting.
   }
+}
+
+function requestDaemonSceneHistory(direction: 'undo' | 'redo'): void {
+  void fetch('/_summer_bridge/request_history', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ direction }),
+  }).catch(() => {});
 }
 
 interface SafariGestureEvent extends UIEvent {
@@ -313,6 +326,7 @@ export function createInputController(
 
   const onPointerDown = (e: PointerEvent): void => {
     if (state.mode === 'play') return;
+    e.stopImmediatePropagation();
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
     pointerMovedPx = 0;
@@ -430,6 +444,7 @@ export function createInputController(
 
   const onPointerMove = (e: PointerEvent): void => {
     if (state.mode === 'play') return;
+    e.stopImmediatePropagation();
 
     if (state.dragKind === 'none') {
       if (state.mode === 'scene_3d' && transformGizmo.root.visible) {
@@ -464,6 +479,8 @@ export function createInputController(
       requestCanvasPointerLock();
     }
 
+    // Apply each input delta now. The viewport tick updates world matrices and
+    // selection helpers once before drawing the next frame.
     if (state.dragKind === 'gizmo' && drag2DTarget) {
       const worldNow = clientToWorld2D(e.clientX, e.clientY);
       const dxWorld = worldNow.x - drag2DStartWorld.x;
@@ -494,8 +511,6 @@ export function createInputController(
         drag2DTarget.scale.set(sx, gizmoStartScale.y, sz);
       }
       drag2DDirty = true;
-      drag2DTarget.updateMatrixWorld(true);
-      camera.updateHelpersVisibility();
       return;
     }
 
@@ -619,8 +634,6 @@ export function createInputController(
         }
       }
       gizmoDragDirty = true;
-      gizmoDragTarget.updateMatrixWorld(true);
-      camera.updateHelpersVisibility();
       return;
     }
 
@@ -669,6 +682,7 @@ export function createInputController(
 
   const onPointerUp = (e: PointerEvent): void => {
     if (state.mode === 'play') return;
+    e.stopImmediatePropagation();
     const prevKind = state.dragKind;
     const draggedObj = gizmoDragDirty ? gizmoDragTarget : drag2DDirty ? drag2DTarget : null;
     // Transform gizmo handle clicks must never fall through to scene picking or deselect.
@@ -676,7 +690,12 @@ export function createInputController(
     releaseActiveDrag();
 
     if (draggedObj) {
-      void persistObjectTransform(state.activeScene, draggedObj);
+      void persistObjectTransform(
+        state.activeScene,
+        draggedObj,
+        transformGizmo.getToolMode(),
+        state.selectedPath,
+      );
       void pushState(false);
       return;
     }
@@ -757,7 +776,9 @@ export function createInputController(
     }
   };
 
-  const onPointerCancel = (): void => {
+  const onPointerCancel = (e: PointerEvent): void => {
+    if (state.mode === 'play') return;
+    e.stopImmediatePropagation();
     releaseActiveDrag();
   };
 
@@ -877,6 +898,20 @@ export function createInputController(
       return;
     }
     const code = e.code;
+    const isMac = /mac/i.test(navigator.platform || navigator.userAgent);
+    const primary = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey || e.metaKey;
+    if (primary && !e.altKey && !e.repeat && state.dragKind === 'none') {
+      if (rawKey === 'z' || code === 'KeyZ') {
+        e.preventDefault?.();
+        requestDaemonSceneHistory(e.shiftKey ? 'redo' : 'undo');
+        return;
+      }
+      if (!isMac && !e.shiftKey && (rawKey === 'y' || code === 'KeyY')) {
+        e.preventDefault?.();
+        requestDaemonSceneHistory('redo');
+        return;
+      }
+    }
     const hasMod = e.ctrlKey || e.altKey || e.metaKey;
     if (!hasMod) {
       if (key === 'f') {
@@ -934,10 +969,17 @@ export function createInputController(
     }
   };
 
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', onPointerCancel);
+  // Browsers also send mouse events for a pointer gesture, including a separate
+  // click on release. Scene tools own canvas gestures while editing.
+  const mouseEvents = ['mousedown', 'mousemove', 'mouseup', 'click', 'dblclick', 'auxclick'] as const;
+  const onSceneMouse = (e: MouseEvent): void => {
+    if (state.mode !== 'play') e.stopImmediatePropagation();
+  };
+  for (const type of mouseEvents) canvas.addEventListener(type, onSceneMouse, true);
+  canvas.addEventListener('pointerdown', onPointerDown, true);
+  canvas.addEventListener('pointermove', onPointerMove, true);
+  canvas.addEventListener('pointerup', onPointerUp, true);
+  canvas.addEventListener('pointercancel', onPointerCancel, true);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('gesturestart', onGestureStart, { passive: false });
   canvas.addEventListener('gesturechange', onGestureChange, { passive: false });
@@ -949,10 +991,11 @@ export function createInputController(
 
   const dispose = (): void => {
     releaseActiveDrag();
-    canvas.removeEventListener('pointerdown', onPointerDown);
-    canvas.removeEventListener('pointermove', onPointerMove);
-    canvas.removeEventListener('pointerup', onPointerUp);
-    canvas.removeEventListener('pointercancel', onPointerCancel);
+    for (const type of mouseEvents) canvas.removeEventListener(type, onSceneMouse, true);
+    canvas.removeEventListener('pointerdown', onPointerDown, true);
+    canvas.removeEventListener('pointermove', onPointerMove, true);
+    canvas.removeEventListener('pointerup', onPointerUp, true);
+    canvas.removeEventListener('pointercancel', onPointerCancel, true);
     canvas.removeEventListener('wheel', onWheel);
     canvas.removeEventListener('gesturestart', onGestureStart);
     canvas.removeEventListener('gesturechange', onGestureChange);

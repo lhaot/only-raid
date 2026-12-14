@@ -19,15 +19,22 @@ export function detectOwnSkyOrBg(scene: THREE.Scene): boolean {
 }
 
 export function computeObjectWorldBounds(obj: THREE.Object3D): THREE.Box3 {
-  obj.updateWorldMatrix(true, true);
+  obj.parent?.updateWorldMatrix(true, false);
   const box = new THREE.Box3();
-  obj.traverse((child) => {
+  const expand = (child: THREE.Object3D): void => {
     if (isEditorHelper(child)) return;
-    if (child.userData.__summerSkyDome === true) return;
-    if (child instanceof THREE.Mesh || child instanceof THREE.Sprite) {
+    if (
+      child.userData.__summerSkyDome !== true &&
+      (child instanceof THREE.Mesh || child instanceof THREE.Sprite)
+    ) {
+      // Three.js includes the entire subtree and updates its world matrices.
       box.expandByObject(child);
+      return;
     }
-  });
+    child.updateWorldMatrix(false, false);
+    for (const descendant of child.children) expand(descendant);
+  };
+  expand(obj);
   if (box.isEmpty()) {
     const pos = new THREE.Vector3();
     obj.getWorldPosition(pos);

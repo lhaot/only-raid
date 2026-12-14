@@ -1,4 +1,5 @@
 import type { Upgrade } from './upgrades';
+import type { CombatAction } from './input';
 import { roman } from './util';
 
 export interface HudSnapshot {
@@ -12,6 +13,7 @@ export interface HudSnapshot {
   dashRechargeRatio: number;
   skillCd: number;
   skillCdMax: number;
+  targetSelected: boolean;
   bossHp: number;
   bossMax: number;
   bossPhase: 1 | 2;
@@ -42,6 +44,7 @@ export interface UICallbacks {
   onStart: () => void;
   onRetry: () => void;
   onContinue: () => void;
+  onAction: (action: CombatAction) => void;
 }
 
 function el<T extends Element>(root: ParentNode, selector: string): T {
@@ -56,6 +59,7 @@ export class UI {
   private readonly callbacks: UICallbacks;
 
   private readonly bossFill: HTMLDivElement;
+  private readonly targetStatus: HTMLElement;
   private readonly bossPhaseDots: HTMLElement[];
   private readonly castWrap: HTMLDivElement;
   private readonly castName: HTMLDivElement;
@@ -115,6 +119,7 @@ export class UI {
           <div class="boss__phases"><i class="on"></i><i></i></div>
         </div>
         <div class="bar"><div class="bar__fill"></div></div>
+        <div class="target-status">未选中 · 左键 / TAB / 1</div>
         <div class="cast">
           <div class="cast__name"><span class="cast__en"></span><span class="cast__cn"></span></div>
           <div class="bar"><div class="bar__fill"></div></div>
@@ -134,23 +139,12 @@ export class UI {
         </div>
       </div>
 
-      <div class="skills">
-        <div class="skill" data-skill="dash">
-          <span class="skill__charge">2</span>
-          <div class="skill__glyph">步</div>
-          <div class="skill__key">SPACE</div>
-          <div class="skill__cd"></div>
-        </div>
-        <div class="skill" data-skill="pulse">
-          <div class="skill__glyph">环</div>
-          <div class="skill__key">E</div>
-          <div class="skill__cd"></div>
-        </div>
-        <div class="skill is-big" data-skill="limit">
-          <div class="skill__glyph">耀</div>
-          <div class="skill__key">R</div>
-          <div class="skill__cd"></div>
-        </div>
+      <div class="skills" aria-label="技能快捷栏">
+        <button class="skill is-ready" data-skill="basic" title="三段斩 · 1"><div class="skill__glyph">斩</div><div class="skill__key">1</div></button>
+        <button class="skill" data-skill="pulse" title="以太爆发 · 2"><div class="skill__glyph">环</div><div class="skill__key">2</div><div class="skill__cd"></div></button>
+        <button class="skill" data-skill="dash" title="无敌闪避 · 3 / 空格"><span class="skill__charge">2</span><div class="skill__glyph">步</div><div class="skill__key">3</div><div class="skill__cd"></div></button>
+        <button class="skill is-big" data-skill="limit" title="极限技 · 4"><div class="skill__glyph">耀</div><div class="skill__key">4</div><div class="skill__cd"></div></button>
+        <button class="skill" data-skill="potion" title="药水 · Shift+1"><div class="skill__glyph">药</div><div class="skill__key">SHIFT+1</div></button>
       </div>
 
       <div class="hint"></div>
@@ -168,14 +162,14 @@ export class UI {
           <p class="title__tag">一人 · 一剑 · 与守望者共舞</p>
           <div class="title__start" role="button" tabindex="0">点击或按任意键开始</div>
           <div class="title__controls">
-            <span><b>WASD</b>移动</span>
-            <span><b>鼠标</b>瞄准</span>
-            <span><b>左键</b>三段斩</span>
-            <span><b>空格</b>无敌闪避</span>
-            <span><b>E</b>以太爆发</span>
-            <span><b>R</b>极限技</span>
-            <span><b>F</b>药水</span>
-            <span><b>P</b>暂停</span>
+            <span><b>W/S</b>前进 / 后退</span>
+            <span><b>A/D · Q/E</b>左右平移</span>
+            <span><b>左键 / TAB</b>选择目标</span>
+            <span><b>右键拖动</b>旋转视角</span>
+            <span><b>1 / 2</b>攻击 / 爆发</span>
+            <span><b>3 / 4</b>闪避 / 极限技</span>
+            <span><b>SHIFT+1</b>药水</span>
+            <span><b>P / M</b>暂停 / 静音</span>
           </div>
           <div class="title__foot">SOLO TRIAL · 程序化动态配乐 · 每次进本机制随机</div>
         </div>
@@ -208,6 +202,7 @@ export class UI {
 
     this.flashEl = el(this.hud, '.hud__flash');
     this.bossFill = el(this.hud, '.boss .bar__fill');
+    this.targetStatus = el(this.hud, '.target-status');
     this.bossPhaseDots = Array.from(this.hud.querySelectorAll('.boss__phases i'));
     this.castWrap = el(this.hud, '.cast');
     this.castName = el(this.hud, '.cast__name');
@@ -243,6 +238,11 @@ export class UI {
     this.upgradeScreen = el(this.screens, '[data-screen="upgrade"]');
     this.pauseScreen = el(this.screens, '[data-screen="pause"]');
     this.upgradeCards = el(this.upgradeScreen, '.cards');
+    this.hud.querySelectorAll<HTMLButtonElement>('.skill[data-skill]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (this.hud.classList.contains('is-live')) this.callbacks.onAction(button.dataset.skill as CombatAction);
+      });
+    });
 
     const start = el<HTMLDivElement>(this.titleScreen, '.title__start');
     start.addEventListener('click', () => this.callbacks.onStart());
@@ -280,6 +280,8 @@ export class UI {
   }
 
   update(s: HudSnapshot): void {
+    this.targetStatus.textContent = s.targetSelected ? '已选中 · TARGET LOCKED' : '未选中 · 左键 / TAB / 1';
+    this.targetStatus.classList.toggle('is-selected', s.targetSelected);
     this.bossFill.style.transform = `scaleX(${Math.max(0, s.bossHp / Math.max(1, s.bossMax))})`;
     this.bossPhaseDots.forEach((dot, i) => {
       dot.classList.toggle('on', i === 0 || s.bossPhase === 2);
@@ -349,6 +351,7 @@ export class UI {
       this.markerEl.classList.remove('on');
     }
 
+    if (this.hintTimer !== null) return;
     if (s.hint) {
       if (this.hintEl.textContent !== s.hint) this.hintEl.textContent = s.hint;
       this.hintEl.classList.add('on');
@@ -469,6 +472,7 @@ export class UI {
       card.addEventListener('click', () => finish(i));
     });
     this.upgradeKeyHandler = (e: KeyboardEvent): void => {
+      if (e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
       const n = Number.parseInt(e.key, 10);
       if (Number.isFinite(n) && n >= 1 && n <= upgrades.length) finish(n - 1);
     };
