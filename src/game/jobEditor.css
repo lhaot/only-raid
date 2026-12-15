@@ -1,0 +1,37 @@
+.job-editor {color-scheme:dark;--mint:#81e6d6;--gold:#f3cb94;--line:#303e4d;width:min(850px,95vw);max-width:none;max-height:none;background:#101823;color:#e5edf5;border:1px solid #425464;border-radius:12px;font:14px var(--display);padding:0;box-shadow:0 30px 100px #000b}
+.job-editor::backdrop {background:#050910dc;backdrop-filter:blur(6px)}
+.job-editor * {box-sizing:border-box;min-width:0}
+.job-editor form {display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:94vh}
+.job-editor header,.job-editor footer,.job-editor nav {display:flex;gap:10px;align-items:center}
+.job-editor header,.job-editor footer {padding:15px 20px;background:#16212e}
+.job-editor header {border-bottom:1px solid var(--line)}
+.job-editor footer {border-top:1px solid var(--line)}
+.job-editor strong {color:var(--gold);font-size:18px}
+.job-editor small {letter-spacing:.18em;color:#97a9bb;font-size:11px}
+.job-editor header button {margin-left:auto;color:var(--mint)}
+.job-body {display:grid;grid-template-columns:1fr 1.05fr;overflow:auto;scrollbar-width:thin}
+.job-editor section {padding:18px 22px}
+.job-editor section+section {border-left:1px solid var(--line);background:#111d29}
+.job-editor h3 {margin:0 0 15px;font-size:14px;color:var(--mint);letter-spacing:.1em}
+.job-fields {display:grid;grid-template-columns:1fr 1fr;gap:9px 14px}
+.job-editor label {font-size:12px;color:#adbdcc}
+.job-editor input,.job-editor select,.job-editor button {border-radius:5px;font:inherit;border:1px solid #344557;color:#e1ebf7;background:#0b121b;cursor:pointer;padding:8px 10px}
+.job-editor input,.job-editor select {display:block;width:100%;margin-top:4px;font-size:14px;height:34px;padding:5px 8px}
+.job-editor input {cursor:text;user-select:text;-webkit-user-select:text;font-variant-numeric:tabular-nums}
+.job-editor button {background:#1b2a39;white-space:nowrap}
+.job-editor button:hover {background:#284052}
+.job-editor button:disabled {opacity:.4;cursor:default}
+.job-editor :focus-visible {outline:1px solid var(--mint)}
+.job-editor nav {margin-bottom:14px;gap:5px}
+.job-editor nav button {flex:1;font-size:12px;padding:9px 2px}
+.job-editor nav [aria-pressed=true] {border-color:#69cabb;background:#153e41;color:var(--mint)}
+.job-editor .estimate {margin-top:16px;border-radius:6px;padding:14px;background:linear-gradient(110deg,#213041,#16222e);border-left:3px solid var(--gold);line-height:1.5;overflow-wrap:anywhere}
+.job-editor .estimate b {color:var(--gold)}
+.job-editor .estimate p,.job-editor .estimate span,.job-editor .rules {font-size:12px;color:#b9cedd;margin:6px 0 0;line-height:1.7}
+.job-editor .rules {margin:13px 0 0;color:#8fa7bc}
+.job-editor output {flex:1;color:#ffbc86;font-size:12px}
+.job-editor button[type=submit] {color:#122229;background:var(--mint);font-weight:600;padding-inline:18px}
+@media(max-width:680px){
+  .job-body {grid-template-columns:1fr}.job-editor section {padding:14px}.job-editor small {display:none}
+  .job-editor footer,.job-editor header {padding:10px;gap:5px;flex-wrap:wrap}.job-editor output:not(:empty) {order:-1;flex-basis:100%}
+}

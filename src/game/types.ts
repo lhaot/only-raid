@@ -54,6 +54,14 @@ export interface TrialModifier {
 }
 
 export interface CombatApi {
+  readonly enemy: Pick<Boss,'position'|'radius'|'alive'|'invulnerable'>;
+  readonly battle: import('./battle').Battle;
+  aggro(source:number): import('./raid').Point;
+  damageAlly(index:number,amount:number):void;
+  healParty(amount:number,revive:boolean):void;
+  vulnerability:number;
+  resizeArena(phase:number):void;
+  raid: import('./raid').Raid | null;
   readonly fx: Fx;
   readonly ui: UI;
   readonly audio: AudioEngine;

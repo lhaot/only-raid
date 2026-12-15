@@ -1,17 +1,25 @@
+import { constrain } from './raid';
 import * as THREE from 'three';
 import type { CombatApi, InputSnapshot } from './types';
 import { clamp, damp } from './util';
 import { makeFloorGlow } from './glow';
+import { jobs, targeted, type Job, type OffensiveAction } from './jobs';
 
-const ATTACK_INTERVAL = 0.34;
-const ATTACK_REACH = 2.5;
-const DASH_SPEED = 25;
 const DASH_TIME = 0.17;
-const DASH_IFRAMES = 0.3;
-const PULSE_CD = 9;
-const PULSE_RADIUS = 5.4;
 
 export class Player {
+  job: Job = 'blade';
+  cast: { action: OffensiveAction; elapsed: number; duration: number } | null = null;
+
+  get abilities() { return jobs[this.job].actions; }
+  get profession() { return jobs[this.job]; }
+  mana = 100;
+  limitCd = 0;
+
+  rangeTo(api: CombatApi) {
+    const enemy = api.enemy ?? api.boss;
+    return Math.max(0, this.position.distanceTo(enemy.position) - enemy.radius);
+  }
   readonly group: THREE.Group;
   readonly position: THREE.Vector3;
   hp = 100;
@@ -47,6 +55,8 @@ export class Player {
   private readonly bodyMat: THREE.MeshStandardMaterial;
   private readonly trimMat: THREE.MeshStandardMaterial;
   private readonly weaponPivot: THREE.Group;
+  private readonly focus = new THREE.Group();
+  private readonly shield = new THREE.Group();
   private readonly bladeMat: THREE.MeshStandardMaterial;
   private readonly slash: THREE.Mesh;
   private readonly slashMat: THREE.MeshBasicMaterial;
@@ -131,6 +141,9 @@ export class Player {
     this.weaponPivot = new THREE.Group();
     this.weaponPivot.position.set(0.32, 0.98, 0.06);
     this.body.add(this.weaponPivot);
+    this.shield.position.set(-0.49,1,0.36);
+    this.shield.add(new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.58,0.13,8).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x385494,metalness:0.6,roughness:0.3})),new THREE.Mesh(new THREE.TorusGeometry(0.54,0.045,6,8),this.trimMat));
+    this.body.add(this.shield);
 
     const handle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.035, 0.035, 0.35, 8),
@@ -151,6 +164,18 @@ export class Player {
     blade.position.set(0, 0, 0.98);
     blade.castShadow = true;
     this.weaponPivot.add(blade);
+
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.19), this.bladeMat);
+    star.scale.y = 1.6;
+    this.focus.add(star);
+    for (const tilt of [-0.6, 0.6]) {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.015, 6, 36), this.trimMat);
+      halo.rotation.x = tilt;
+      this.focus.add(halo);
+    }
+    this.focus.position.set(0.68, 1.4, 0.2);
+    this.body.add(this.focus);
+    this.focus.visible = false;
 
     const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.07), this.trimMat);
     guard.position.set(0, 0, 0.27);
@@ -180,6 +205,9 @@ export class Player {
   }
 
   reset(): void {
+    this.mana = this.profession.mana;
+    this.limitCd = 0;
+    this.cast = null;
     this.hp = this.maxHp;
     this.alive = true;
     this.position.set(0, 0, 8.4);
@@ -228,6 +256,8 @@ export class Player {
     this.potionCd = Math.max(0, this.potionCd - dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
     this.skillCd = Math.max(0, this.skillCd - dt);
+    this.limitCd = Math.max(0,this.limitCd-dt);
+    if (this.alive && hasControl) this.mana = Math.min(this.profession.mana,this.mana+this.profession.regen*dt);
     this.comboTimer = Math.max(0, this.comboTimer - dt);
     if (this.comboTimer <= 0) this.combo = 0;
 
@@ -252,28 +282,43 @@ export class Player {
     const moveX = hasControl ? input.moveX * Math.cos(yaw) + input.moveZ * Math.sin(yaw) : 0;
     const moveZ = hasControl ? -input.moveX * Math.sin(yaw) + input.moveZ * Math.cos(yaw) : 0;
 
-    // Self-centred skills don't require a target, but face a selected target
-    // when they actually fire. Targeted melee never fires into empty space.
     if (hasControl) {
       if (input.dash) this.tryDash(api, moveX, moveZ);
-      if (input.skill) this.tryPulse(api);
-      if (input.limit) this.tryLimit(api);
       if (input.potion) this.tryPotion(api);
-      if (input.basic) this.attackBuffer = 0.25;
-      if (this.attackBuffer > 0 && this.attackCd <= 0 && this.dashTime <= 0) {
-        this.attackBuffer = 0;
-        this.attack(api);
-      } else {
-        this.attackBuffer = Math.max(0, this.attackBuffer - dt);
+      const moving = moveX !== 0 || moveZ !== 0;
+      if (this.cast) {
+        const { action } = this.cast;
+        const error = this.castError(api, action, moving);
+        if (error || this.dashTime > 0) {
+          this.cast = null;
+          api.ui.hint(`施法中断 · ${error || '闪避'}`, 0.9);
+        } else {
+          this.cast.elapsed += dt;
+          if (this.cast.elapsed >= this.cast.duration) {
+            this.cast = null;
+            this.resolve(api, action);
+          }
+        }
+      } else if (this.dashTime <= 0) {
+        if (input.basic) this.attackBuffer = 0.25;
+        if (input.limit) this.begin(api, 'limit', moving);
+        else if (input.skill) this.begin(api, 'pulse', moving);
+        else if (this.attackBuffer > 0 && this.attackCd <= 0) {
+          this.attackBuffer = 0;
+          this.begin(api, 'basic', moving);
+        }
       }
+      this.attackBuffer = Math.max(0, this.attackBuffer - dt);
     } else {
+      this.cast = null;
       this.attackBuffer = 0;
     }
 
     if (this.dashTime > 0) {
+      const distance = this.profession.dashDistance * Math.min(dt,this.dashTime) / DASH_TIME;
       this.dashTime -= dt;
-      this.position.x += this.dashDir.x * DASH_SPEED * dt;
-      this.position.z += this.dashDir.z * DASH_SPEED * dt;
+      this.position.x += this.dashDir.x * distance;
+      this.position.z += this.dashDir.z * distance;
       api.fx.trail(this.position.x, 0.6, this.position.z, 0x9fe8ff);
       this.moving = true;
       this.facing = Math.atan2(this.dashDir.x, this.dashDir.z);
@@ -306,7 +351,7 @@ export class Player {
     const len = Math.hypot(dx, dz) || 1;
     this.dashDir.set(dx / len, 0, dz / len);
     this.dashTime = DASH_TIME;
-    this.iFrames = Math.max(this.iFrames, DASH_IFRAMES);
+    this.iFrames = Math.max(this.iFrames, this.profession.immunity);
     this.dashReady--;
     this.dashRechargeTotal = api.stats.dashRecharge;
     this.dashRecharge = api.stats.dashRecharge;
@@ -317,24 +362,88 @@ export class Player {
     });
   }
 
-  private attack(api: CombatApi): void {
-    const boss = api.boss;
-    if (!api.targetSelected || !boss.alive) {
-      api.ui.hint('没有可攻击的目标', 1.2);
-      return;
+  private castError(api: CombatApi, action: OffensiveAction, moving: boolean) {
+    const ability = this.abilities[action];
+    if (targeted(ability)) {
+      const enemy = api.enemy ?? api.boss;
+      if (!api.targetSelected || !enemy.alive) return '没有可攻击的目标';
+      if (enemy.invulnerable) return '目标无敌';
+      if (this.rangeTo(api) > ability.range) return `目标超出范围 · ${ability.range} m`;
     }
+    if (!ability.mobile && moving) return '需要静止施法';
+    return '';
+  }
+
+  private begin(api: CombatApi, action: OffensiveAction, moving: boolean) {
+    if (action === 'pulse' && this.skillCd > 0) return api.ui.hint('技能冷却中', 0.7);
+    if (action === 'limit' && this.limitCd > 0) return api.ui.hint('极限技冷却中', 0.7);
+    if (action === 'limit' && this.limit < 100) return api.ui.hint('极限值不足', 0.7);
+    if (this.mana < this.abilities[action].cost) return api.ui.hint('魔法不足', 0.8);
+    const error = this.castError(api, action, moving);
+    if (error) return api.ui.hint(error, 1);
+    const ability = this.abilities[action];
+    if (!ability.cast) return this.resolve(api, action);
+    this.faceTarget(api);
+    this.cast = { action, elapsed: 0, duration: ability.cast / (action === 'basic' ? api.stats.attackSpeed : 1) };
+    api.audio.playSfx('cast');
+    api.fx.shockwave(this.position.x, 0, this.position.z, 0x83eaff, 1.6, 0.4, this.cast.duration);
+  }
+
+  private resolve(api: CombatApi, action: OffensiveAction) {
+    this.faceTarget(api);
+    const ability = this.abilities[action];
+    const { effect, duration, cooldown } = ability;
+    this.mana = Math.max(0,this.mana-ability.cost);
+    if (action==='basic') this.attackCd = cooldown / api.stats.attackSpeed;
+    else if (action==='pulse') {
+      this.skillCd = cooldown * api.stats.skillCdMult;
+      this.iFrames = Math.max(this.iFrames,api.stats.pulseIframes);
+    } else {
+      this.limit = 0;
+      this.limitCd = cooldown;
+      if (targeted(ability) || effect==='burst') this.iFrames = Math.max(this.iFrames,0.85);
+      api.toast('LIMIT BREAK',ability.name);
+    }
+    const power = ability.power * this.profession.attack / 100 * (action==='basic' ? api.stats.basicMult : api.stats.skillMult);
+    const kind = action==='pulse' ? 'skill' : action;
+    if (effect==='strike') this.attack(api,power,kind);
+    else if (effect==='burst') {
+      if (action==='limit') this.limitFx(api);
+      else this.pulseFx(api,ability.range);
+      if (this.rangeTo(api)<=ability.range) api.damageBoss(power,kind);
+    } else if (effect==='bolt') {
+      const target = (api.enemy ?? api.boss).position;
+      for (let index = 0; index < 32; index++) {
+        const ratio = index / 32;
+        api.fx.trail(this.position.x + (target.x - this.position.x) * ratio, 1.3 + ratio,
+          this.position.z + (target.z - this.position.z) * ratio, 0x96dbff);
+      }
+      api.fx.burst(target.x, 2.4, target.z, 0xb2ddff, action === 'limit' ? 80 : 24, 6);
+      api.fx.shockwave(target.x, 0, target.z, 0x98dfff, 0.4, action === 'limit' ? 9 : 3, 0.4);
+      api.audio.playSfx(action === 'limit' ? 'boom' : 'pulse');
+      api.damageBoss(power,kind);
+    } else {
+      const healing = effect==='heal' || effect==='revive';
+      if (healing) api.healParty(power,effect==='revive');
+      else if (effect==='guard') {
+        api.battle.partyGuard = api.battle.partyDuration = duration;
+        api.battle.partyReduction = ability.power/100;
+      } else {
+        api.battle.guard = api.battle.guardDuration = duration;
+        api.battle.reduction = ability.power/100;
+        for (const table of api.battle.threat) table.provoke(duration);
+      }
+      api.audio.playSfx(healing ? 'potion' : 'pulse');
+      api.fx.shockwave(this.position.x,0,this.position.z,healing ? 0x58ffaf : 0x6cafff,0.4,14,0.7);
+    }
+  }
+
+  private attack(api: CombatApi, power:number, kind:'basic'|'skill'|'limit'): void {
+    const boss = api.enemy ?? api.boss;
     const dx = boss.position.x - this.position.x;
     const dz = boss.position.z - this.position.z;
     const dist = Math.hypot(dx, dz) - boss.radius;
-    if (dist > ATTACK_REACH) {
-      api.ui.hint('目标超出近战范围', 1.2);
-      return;
-    }
-    if (boss.invulnerable) return;
-    this.faceTarget(api);
     const angleTo = Math.atan2(dx, dz);
-    const stats = api.stats;
-    this.attackCd = ATTACK_INTERVAL / Math.max(0.4, stats.attackSpeed);
     this.swingT = 1;
     this.combo = (this.combo % 3) + 1;
     this.comboTimer = 1.15;
@@ -346,10 +455,8 @@ export class Player {
     }
 
     {
-      const base = heavy ? 36 : 25;
       const variance = 0.92 + Math.random() * 0.16;
-      const dealt = base * stats.basicMult * (heavy ? 1.15 : 1) * variance;
-      api.damageBoss(dealt, 'basic');
+      api.damageBoss(power * (heavy ? 1.656 : 1) * variance, kind);
       const hx = this.position.x + Math.sin(angleTo) * Math.min(dist + boss.radius, 3.4);
       const hz = this.position.z + Math.cos(angleTo) * Math.min(dist + boss.radius, 3.4);
       api.fx.burst(hx, 1.35, hz, heavy ? 0xffe6b8 : 0xbdf1ff, heavy ? 16 : 9, heavy ? 6 : 4, {
@@ -366,40 +473,26 @@ export class Player {
   }
 
   private faceTarget(api: CombatApi): void {
-    if (!api.targetSelected || !api.boss.alive) return;
-    const dx = api.boss.position.x - this.position.x;
-    const dz = api.boss.position.z - this.position.z;
+    const enemy = api.enemy ?? api.boss;
+    if (!api.targetSelected || !enemy.alive) return;
+    const dx = enemy.position.x - this.position.x;
+    const dz = enemy.position.z - this.position.z;
     if (Math.hypot(dx, dz) > 0.001) this.facing = Math.atan2(dx, dz);
   }
 
-  private tryPulse(api: CombatApi): void {
-    if (this.skillCd > 0) return;
-    this.faceTarget(api);
-    this.skillCd = PULSE_CD * api.stats.skillCdMult;
+  private pulseFx(api: CombatApi, range:number): void {
     api.audio.playSfx('pulse');
-    api.fx.shockwave(this.position.x, 0, this.position.z, 0x9fe8ff, 0.4, PULSE_RADIUS, 0.4);
+    api.fx.shockwave(this.position.x, 0, this.position.z, 0x9fe8ff, 0.4, range, 0.4);
     api.fx.burst(this.position.x, 0.6, this.position.z, 0x9fe8ff, 34, 8, {
       life: 0.6,
       gravity: 3,
     });
     api.addShake(0.3);
-    this.iFrames = Math.max(this.iFrames, api.stats.pulseIframes);
-
-    const boss = api.boss;
-    if (!boss.alive) return;
-    const dist = Math.hypot(boss.position.x - this.position.x, boss.position.z - this.position.z);
-    if (dist <= PULSE_RADIUS + boss.radius) {
-      api.damageBoss(96 * api.stats.skillMult, 'skill');
-    }
   }
 
-  private tryLimit(api: CombatApi): void {
-    if (this.limit < 100) return;
-    this.faceTarget(api);
-    this.limit = 0;
-    this.iFrames = Math.max(this.iFrames, 0.85);
+  private limitFx(api: CombatApi): void {
     api.audio.playSfx('boom');
-    api.fx.shockwave(this.position.x, 0, this.position.z, 0xfff2d0, 0.5, 10, 0.75);
+    api.fx.shockwave(this.position.x, 0, this.position.z, 0xfff2d0, 0.5, this.abilities.limit.range, 0.75);
     api.fx.shockwave(this.position.x, 0, this.position.z, 0x9fe8ff, 0.3, 7, 0.5);
     api.fx.burst(this.position.x, 1.0, this.position.z, 0xfff2d0, 80, 14, {
       life: 1.0,
@@ -407,14 +500,6 @@ export class Player {
     });
     api.addShake(1.4);
     api.slowmo(0.35, 0.22);
-    api.toast('LIMIT BREAK', '极限爆发');
-    const boss = api.boss;
-    if (boss.alive) {
-      const dist = Math.hypot(boss.position.x - this.position.x, boss.position.z - this.position.z);
-      if (dist <= 11 + boss.radius) {
-        api.damageBoss(360 * api.stats.skillMult, 'limit');
-      }
-    }
   }
 
   private tryPotion(api: CombatApi): void {
@@ -432,12 +517,12 @@ export class Player {
   private constrain(api: CombatApi): void {
     const r = Math.hypot(this.position.x, this.position.z);
     const max = api.arenaRadius - 0.55;
-    if (r > max) {
+    if (!api.raid && r > max) {
       this.position.x *= max / r;
       this.position.z *= max / r;
     }
-    const boss = api.boss;
-    if (boss.alive) {
+    for (const boss of [api.boss,api.battle?.echo]) {
+      if (!boss?.alive || boss.hp === 0) continue;
       const dx = this.position.x - boss.position.x;
       const dz = this.position.z - boss.position.z;
       const dist = Math.hypot(dx, dz);
@@ -447,11 +532,12 @@ export class Player {
         this.position.z = boss.position.z + (dz / dist) * min;
       }
     }
+    if (api.raid) constrain(api.raid, this.position, 0.55);
   }
 
   takeDamage(api: CombatApi, amount: number): boolean {
     if (!this.alive || this.iFrames > 0) return false;
-    const dealt = Math.max(1, amount * (1 - clamp(api.stats.guard, 0, 0.75)));
+    const dealt = Math.max(1, amount * (1 - clamp(api.stats.guard, 0, 0.75)) * 100/(100+this.profession.defense));
     this.hp -= dealt;
     this.hitFlash = 0.3;
     this.iFrames = Math.max(this.iFrames, 0.18);
@@ -478,6 +564,7 @@ export class Player {
   }
 
   private die(api: CombatApi): void {
+    this.cast = null;
     api.audio.playSfx('fail');
     api.addShake(1.2);
     api.playerDied();
@@ -501,11 +588,25 @@ export class Player {
 
     this.group.rotation.y = this.facing;
 
+    const style = this.profession.style;
+    this.shield.visible = style === 'tank';
+    this.weaponPivot.visible = style === 'blade' || style === 'tank';
+    this.focus.visible = !this.weaponPivot.visible;
+    this.bladeMat.emissive.setHex(style === 'healer' ? 0x55ffab : 0x8fe6ff);
+    if (this.focus.visible) {
+      this.focus.rotation.y += dt * (this.cast ? 6 : 1.5);
+      this.focus.position.y = 1.4 + Math.sin(this.walkPhase) * 0.06;
+      this.focus.scale.setScalar(this.cast ? 1 + this.cast.elapsed / this.cast.duration * 0.6 : 1);
+    }
     this.swingT = Math.max(0, this.swingT - dt / 0.2);
     const swing = 1 - this.swingT;
     const swingEase = 1 - Math.pow(1 - swing, 3);
     this.weaponPivot.rotation.y = -1.5 + swingEase * 2.6;
     this.weaponPivot.rotation.x = 0.25 - Math.sin(swingEase * Math.PI) * 0.5;
+    if (this.cast) {
+      this.weaponPivot.rotation.x = -1.2;
+      this.weaponPivot.rotation.y = 0;
+    }
     this.slashMat.opacity = Math.sin(Math.min(1, swing) * Math.PI) * 0.5;
     this.slash.rotation.y = -0.25 + swingEase * 0.5;
 
@@ -514,7 +615,7 @@ export class Player {
     const aliveTint = alive ? 1 : 0.2;
     this.groundMat.opacity = 0.22 + Math.sin(api.fightTime * 2.4) * 0.05;
     this.playerGlowMat.opacity = alive ? 0.22 + Math.sin(api.fightTime * 2.2) * 0.05 : 0;
-    this.bladeMat.emissiveIntensity = alive ? 2.2 : 0.3;
+    this.bladeMat.emissiveIntensity = this.cast ? 5 : alive ? 2.2 : 0.3;
     this.trimMat.emissiveIntensity = aliveTint * (1.38 + Math.sin(api.fightTime * 2.4) * 0.18);
   }
 }

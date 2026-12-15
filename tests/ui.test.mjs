@@ -53,7 +53,7 @@ test('HUD initializes and updates the target selection indicator', () => {
     },
   };
   try {
-    const ui = new UI({ onStart() {}, onRetry() {}, onContinue() {}, onAction() {} });
+    const ui = new UI({ onStart() {}, onFrontline() {}, onRetry() {}, onContinue() {}, onAction() {}, onRestart() {}, onPause() {} });
     const targetStatus = created[0].querySelector('.target-status');
     const snapshot = {
       hp: 100, maxHp: 100, limit: 0, potions: 0, potionMax: 0,
@@ -67,6 +67,15 @@ test('HUD initializes and updates the target selection indicator', () => {
     ui.update({ ...snapshot, targetSelected: true });
     assert.match(targetStatus.textContent, /已选中/);
     assert.equal(targetStatus.classList.contains('is-selected'), true);
+    ui.update({ ...snapshot, cast: {name:'REND', cn:'裂空', remaining:0.4, progress:0.6},
+      playerCast:{name:'星辉箭', remaining:0.9, progress:0.33, mobile:false}, nextImpact:0.2 });
+    assert.equal(created[0].querySelector('.cast-time').textContent, '0.4s');
+    assert.equal(created[0].querySelector('.self-cast b').textContent, '0.9s');
+    assert.equal(created[0].querySelector('.self-cast .bar__fill').style.transform, 'scaleX(0.33)');
+    assert.match(created[0].querySelector('.wave-time').textContent, /0.2s/);
+    ui.update(snapshot);
+    assert.equal(created[0].querySelector('.self-cast').classList.contains('on'), false);
+    assert.equal(created[0].querySelector('.cast').classList.contains('on'), false);
   } finally {
     globalThis.document = previousDocument;
   }

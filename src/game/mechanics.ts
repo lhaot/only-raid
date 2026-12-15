@@ -23,7 +23,7 @@ const MECHANICS: Mechanic[] = [
     id: 'rend',
     name: 'RENDING ARC',
     cn: '裂空斩',
-    castTime: 1.05,
+    castTime: 1,
     minPhase: 1,
     start(api, boss) {
       const angle = angleToPlayer(api, boss);
@@ -34,7 +34,7 @@ const MECHANICS: Mechanic[] = [
         angle,
         length: 24,
         width: 2.7,
-        windup: 1.0,
+        windup: this.castTime,
         damage: 22,
         label: 'rend',
       });
@@ -44,7 +44,7 @@ const MECHANICS: Mechanic[] = [
     id: 'well',
     name: 'GRAVITY WELL',
     cn: '重力井',
-    castTime: 0.95,
+    castTime: 1.15,
     minPhase: 1,
     start(api) {
       api.audio.playSfx('mark');
@@ -56,7 +56,7 @@ const MECHANICS: Mechanic[] = [
             x: p.x,
             z: p.z,
             radius: 2.35,
-            windup: 1.15,
+            windup: this.castTime,
             damage: 17,
             label: 'well',
           });
@@ -68,7 +68,7 @@ const MECHANICS: Mechanic[] = [
     id: 'hollow',
     name: 'HOLLOW RING',
     cn: '空心环',
-    castTime: 1.25,
+    castTime: 1.35,
     minPhase: 1,
     start(api, boss) {
       api.zones.add({
@@ -77,7 +77,7 @@ const MECHANICS: Mechanic[] = [
         z: boss.position.z,
         inner: 4.6,
         outer: 14.5,
-        windup: 1.35,
+        windup: this.castTime,
         damage: 26,
         label: 'hollow',
       });
@@ -87,7 +87,7 @@ const MECHANICS: Mechanic[] = [
     id: 'crush',
     name: 'CRUSHING VERDICT',
     cn: '裁决重击',
-    castTime: 0.85,
+    castTime: 0.9,
     minPhase: 1,
     start(api) {
       const p = api.player.position;
@@ -96,7 +96,7 @@ const MECHANICS: Mechanic[] = [
         x: p.x,
         z: p.z,
         radius: 3.5,
-        windup: 0.9,
+        windup: this.castTime,
         damage: 38,
         color: 'doom',
         label: 'crush',
@@ -110,7 +110,7 @@ const MECHANICS: Mechanic[] = [
     castTime: 2.5,
     minPhase: 1,
     start(api) {
-      api.startMark('sever', 2.5);
+      api.startMark('sever', this.castTime);
     },
   },
   {
@@ -120,14 +120,14 @@ const MECHANICS: Mechanic[] = [
     castTime: 2.5,
     minPhase: 1,
     start(api) {
-      api.startMark('bind', 2.5);
+      api.startMark('bind', this.castTime);
     },
   },
   {
     id: 'orbit',
     name: 'ORBIT LANCE',
     cn: '环轨射线',
-    castTime: 0.9,
+    castTime: 0.95,
     minPhase: 1,
     start(api, boss) {
       const start = angleToPlayer(api, boss) + 1.55;
@@ -141,7 +141,7 @@ const MECHANICS: Mechanic[] = [
           angle: from,
           length: 22,
           width: 1.55,
-          windup: 0.95,
+          windup: this.castTime,
           damage: 26,
           sweep: { duration: 2.35, toAngle: from + dir * 2.6 },
           label: 'orbit',
@@ -153,7 +153,7 @@ const MECHANICS: Mechanic[] = [
     id: 'rain',
     name: 'SHARD RAIN',
     cn: '碎晶雨',
-    castTime: 1.0,
+    castTime: 1.15,
     minPhase: 2,
     start(api) {
       const p = api.player.position;
@@ -177,7 +177,7 @@ const MECHANICS: Mechanic[] = [
           z,
           radius: 1.95,
           delay: i * 0.085,
-          windup: 1.15,
+          windup: this.castTime,
           damage: 15,
           label: 'rain',
         });
@@ -188,7 +188,7 @@ const MECHANICS: Mechanic[] = [
     id: 'cross',
     name: 'CROSS JUDGEMENT',
     cn: '十字裁决',
-    castTime: 1.05,
+    castTime: 1.15,
     minPhase: 2,
     start(api, boss) {
       const base = angleToPlayer(api, boss);
@@ -200,7 +200,7 @@ const MECHANICS: Mechanic[] = [
           angle: base + (i * Math.PI) / 2,
           length: 24,
           width: 2.2,
-          windup: 1.15,
+          windup: this.castTime,
           damage: 23,
           label: 'cross',
         });
@@ -211,7 +211,7 @@ const MECHANICS: Mechanic[] = [
     id: 'collapse',
     name: 'COLLAPSE',
     cn: '坍缩',
-    castTime: 1.2,
+    castTime: 1.5,
     minPhase: 2,
     start(api, boss) {
       api.zones.add({
@@ -219,7 +219,7 @@ const MECHANICS: Mechanic[] = [
         x: boss.position.x,
         z: boss.position.z,
         radius: 8.2,
-        windup: 1.5,
+        windup: this.castTime,
         damage: 30,
         color: 'doom',
         label: 'collapse',
@@ -230,7 +230,7 @@ const MECHANICS: Mechanic[] = [
     id: 'pursuit',
     name: 'PURSUIT',
     cn: '追猎',
-    castTime: 0.8,
+    castTime: 0.55,
     minPhase: 2,
     start(api, boss) {
       for (let i = 0; i < 3; i++) {
@@ -243,7 +243,7 @@ const MECHANICS: Mechanic[] = [
             angle,
             length: 24,
             width: 2.0,
-            windup: 0.55,
+            windup: this.castTime,
             damage: 19,
             label: 'pursuit',
           });

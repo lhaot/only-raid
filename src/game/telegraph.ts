@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import type { CombatApi } from './types';
 import { clamp } from './util';
+import { constrain, type Layer } from './raid';
 
 export type ZoneColor = 'danger' | 'doom' | 'safe';
 
 export interface ZoneSpec {
+  source?:number;
+  effect?:Layer['effect']; people?:number; seconds?:number; push?:number;
+  warning?: 'always' | 'impact' | 'hidden';
   shape: 'circle' | 'rect' | 'donut';
   x: number;
   z: number;
@@ -37,6 +41,7 @@ interface Zone {
   border: THREE.Object3D | null;
   sweepAngle: number;
   wedge: THREE.Mesh | null;
+  beam: THREE.Mesh | null;
 }
 
 const FILL: Record<ZoneColor, number> = {
@@ -56,6 +61,9 @@ export class ZoneManager {
   private readonly scene: THREE.Scene;
   private readonly zones: Zone[] = [];
   pace = 1;
+  cue = '';
+  receiver = -1;
+  relayTime = 0;
 
   private readonly circleGeo: THREE.CircleGeometry;
   private readonly ringUnit: THREE.RingGeometry;
@@ -84,6 +92,19 @@ export class ZoneManager {
     return this.zones.length;
   }
 
+  get nextImpact() {
+    let next: { remaining: number; duration: number } | null = null;
+    for (const zone of this.zones) {
+      if (zone.spec.warning && zone.spec.warning !== 'always') continue;
+      const duration = zone.spec.windup;
+      const remaining = duration + (zone.spec.delay ?? 0) - zone.elapsed;
+      if (remaining > 0 && remaining <= duration && (!next || remaining < next.remaining)) {
+        next = { remaining, duration };
+      }
+    }
+    return next;
+  }
+
   add(raw: ZoneSpec): void {
     const inv = 1 / Math.max(0.5, this.pace);
     const spec: ZoneSpec = {
@@ -94,6 +115,8 @@ export class ZoneManager {
         ? { duration: raw.sweep.duration * inv, toAngle: raw.sweep.toAngle }
         : undefined,
     };
+    if (spec.effect === 'tower' || spec.effect === 'stack') spec.color = 'safe';
+    if (spec.effect === 'mark' || spec.effect === 'spread' || spec.effect === 'tether') spec.color = 'doom';
     const color = spec.color ?? 'danger';
     const group = new THREE.Group();
     group.name = `Zone_${spec.shape}_${spec.label ?? 'fx'}`;
@@ -214,6 +237,18 @@ export class ZoneManager {
       group.rotation.y = 0;
     }
 
+    let beam: THREE.Mesh | null = null;
+    if (spec.effect === 'tether' || spec.effect === 'tower') {
+      const geometry = new THREE.BoxGeometry(0.14,0.14,1);
+      uniqueGeo.push(geometry);
+      beam = new THREE.Mesh(geometry, edgeMat);
+      beam.position.y = 1.5;
+      beam.scale.y = spec.effect === 'tower' ? 21 : 1;
+      beam.scale.z = 0.14;
+      group.add(beam);
+    }
+    group.visible = !spec.delay && (!spec.warning || spec.warning === 'always');
+    if (wedge) wedge.visible = group.visible;
     this.scene.add(group);
     this.zones.push({
       spec: spec as Zone['spec'],
@@ -229,10 +264,15 @@ export class ZoneManager {
       border,
       sweepAngle: spec.angle ?? 0,
       wedge,
+      beam,
     });
   }
 
   update(dt: number, api: CombatApi): void {
+    this.relayTime = Math.max(0,this.relayTime-dt);
+    if (!this.relayTime) this.receiver = -1;
+    this.cue = '';
+    let soonest = Infinity;
     const player = api.player;
     const px = player.position.x;
     const pz = player.position.z;
@@ -248,9 +288,66 @@ export class ZoneManager {
         zone.group.visible = false;
         continue;
       }
-      zone.group.visible = true;
+      zone.group.visible = spec.warning !== 'hidden' && (spec.warning !== 'impact' || local >= spec.windup);
+      if (zone.wedge) zone.wedge.visible = zone.group.visible;
 
       const color = spec.color ?? 'danger';
+      let damage = spec.damage;
+      let hit = this.contains(zone,px,pz);
+      if (spec.effect && spec.effect !== 'damage' && !zone.resolved) {
+        const radius = spec.radius ?? 2;
+        if (spec.effect === 'stack' || spec.effect === 'spread' || spec.effect === 'relay') {
+          spec.x = px; spec.z = pz;
+          zone.group.position.set(px,ZONE_Y,pz);
+        }
+        const distance = Math.hypot(px-spec.x,pz-spec.z);
+        const allies = api.raid?.allies ?? [];
+        const people = Number(distance <= radius) + allies.filter((pos,index) => api.battle?.hp[index]!==0 && Math.hypot(pos.x-spec.x,pos.z-spec.z) <= radius).length;
+        const required = spec.people ?? 1;
+        let cue = '';
+        switch (spec.effect) {
+          case 'relay': {
+            const recipient = allies.findIndex((pos,index)=>api.battle?.hp[index]!==0 && Math.hypot(pos.x-px,pos.z-pz)<=radius);
+            if (recipient !== -1) {
+              this.receiver = recipient;
+              this.relayTime = spec.seconds ?? 10;
+              this.remove(i);
+              continue;
+            }
+            cue = `接触队友传印 · ${radius} m`;
+            hit = true;
+            break;
+          }
+          case 'stack':
+            cue = `集合分摊　${people} / ${required} 人`;
+            hit = true;
+            if (people >= required) damage /= people;
+            break;
+          case 'spread':
+            cue = `远离队友　圈内 ${people-1} 人`;
+            hit = people > 1;
+            break;
+          case 'tower':
+            cue = `进入光柱　${people} / ${required} 人`;
+            hit = people < required;
+            break;
+          case 'tether':
+            if (distance >= radius) { this.remove(i); continue; }
+            cue = `拉断连线　${distance.toFixed(1)} / ${radius} m`;
+            if (zone.beam) {
+              zone.beam.position.set((px-spec.x)/2,1,(pz-spec.z)/2);
+              zone.beam.rotation.y = Math.atan2(px-spec.x,pz-spec.z);
+              zone.beam.scale.z = distance;
+            }
+            break;
+          case 'push': cue = `击退　${spec.push} m`; break;
+          case 'mark': cue = `易伤印记　${spec.seconds} s`; break;
+        }
+        if (zone.group.visible && local < spec.windup && spec.windup-local < soonest) {
+          soonest = spec.windup-local;
+          this.cue = cue;
+        }
+      }
 
       if (spec.sweep) {
         const windup = spec.windup;
@@ -269,7 +366,7 @@ export class ZoneManager {
         zone.sweepAngle = from + (to - from) * st;
         zone.group.rotation.y = zone.sweepAngle;
         this.setTelegraphLook(zone, 1, color, true);
-        if (!zone.hit && this.contains(zone, px, pz)) {
+        if (spec.damage > 0 && !zone.hit && this.contains(zone, px, pz)) {
           zone.hit = true;
           api.damagePlayer(spec.damage, spec.label ?? 'sweep');
           if (!this.zones.includes(zone)) continue;
@@ -287,10 +384,22 @@ export class ZoneManager {
         zone.resolved = true;
         zone.flash = 0.16;
         this.setTelegraphLook(zone, 1, color, true);
-        if (this.contains(zone, px, pz)) {
+        if (api.raid?.battle && (!spec.effect || spec.effect==='damage')) {
+          api.raid.allies?.forEach((ally,index)=>{
+            if (this.contains(zone,ally.x,ally.z)) api.damageAlly(index,damage);
+          });
+        }
+        if (hit) {
           zone.hit = true;
-          api.damagePlayer(spec.damage, spec.label ?? 'zone');
+          if (damage > 0) api.damagePlayer(damage, spec.label ?? 'zone');
           if (!this.zones.includes(zone)) continue;
+          if (spec.effect === 'mark') api.vulnerability = Math.max(api.vulnerability,spec.seconds ?? 10);
+          if (spec.effect === 'push' && api.raid) {
+            const direction = Math.atan2(px-spec.x,pz-spec.z);
+            player.position.x += Math.sin(direction) * (spec.push ?? 6);
+            player.position.z += Math.cos(direction) * (spec.push ?? 6);
+            constrain(api.raid,player.position,0.55);
+          }
         }
       }
       zone.flash = Math.max(0, zone.flash - dt);
@@ -385,7 +494,14 @@ export class ZoneManager {
     for (const geo of zone.uniqueGeo) geo.dispose();
   }
 
+  cancelSource(source:number) {
+    for (let index=this.zones.length-1;index>=0;index--) if (this.zones[index].spec.source===source) this.remove(index);
+  }
+
   clear(): void {
+    this.receiver = -1;
+    this.relayTime = 0;
+    this.cue = '';
     for (let i = this.zones.length - 1; i >= 0; i--) this.remove(i);
   }
 

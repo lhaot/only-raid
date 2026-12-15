@@ -1,6 +1,8 @@
 import type { Upgrade } from './upgrades';
+import type { Raid } from './raid';
 import type { CombatAction } from './input';
 import { roman } from './util';
+import { actions as jobActions, jobIds, jobs, skillEffects, targeted, type Job } from './jobs';
 
 export interface HudSnapshot {
   hp: number;
@@ -15,9 +17,24 @@ export interface HudSnapshot {
   skillCdMax: number;
   targetSelected: boolean;
   bossHp: number;
+  enemyName?:string;
+  party?:{label:string;ratio:number;enemy?:boolean}[];
   bossMax: number;
-  bossPhase: 1 | 2;
-  cast: { name: string; cn: string; progress: number } | null;
+  bossPhase: number;
+  cast: { name: string; cn: string; progress: number; remaining: number } | null;
+  concurrent?: import('./boss').BossCast[];
+  playerCast: { name: string; progress: number; remaining: number; mobile: boolean } | null;
+  nextImpact: number | null;
+  fightTime: number;
+  job: Job;
+  invulnerable: boolean;
+  distance: number;
+  attackCd: number;
+  attackCdMax: number;
+  mana:number;
+  limitCd:number;
+  potionCd: number;
+  dashSeconds: number;
   tier: number;
   modifier: string | null;
   marker: { kind: 'sever' | 'bind'; progress: number } | null;
@@ -41,6 +58,11 @@ export interface DeathStats {
 }
 
 export interface UICallbacks {
+  onJob: (job: Job) => void;
+  onHome: () => void;
+  onRestart: () => void;
+  onPause: () => void;
+  onMute: () => boolean;
   onStart: () => void;
   onRetry: () => void;
   onContinue: () => void;
@@ -54,13 +76,30 @@ function el<T extends Element>(root: ParentNode, selector: string): T {
 }
 
 export class UI {
+  selectedRaid: Raid | null = null;
+  private readonly nodes = new Map<string, HTMLElement>();
+
+  private node(selector: string) {
+    let node = this.nodes.get(selector);
+    if (!node) {
+      node = el<HTMLElement>(this.hud, selector);
+      this.nodes.set(selector, node);
+    }
+    return node;
+  }
+
+  private text(selector: string, value: string) {
+    const node = this.node(selector);
+    if (node.textContent !== value) node.textContent = value;
+  }
+
   private readonly hud: HTMLDivElement;
   private readonly screens: HTMLDivElement;
   private readonly callbacks: UICallbacks;
 
   private readonly bossFill: HTMLDivElement;
   private readonly targetStatus: HTMLElement;
-  private readonly bossPhaseDots: HTMLElement[];
+  private bossPhaseDots: HTMLElement[];
   private readonly castWrap: HTMLDivElement;
   private readonly castName: HTMLDivElement;
   private readonly castEn: HTMLElement;
@@ -80,7 +119,6 @@ export class UI {
   private readonly limitCd: HTMLDivElement;
   private readonly trialTitle: HTMLElement;
   private readonly trialMod: HTMLElement;
-  private readonly muteState: HTMLElement;
   private readonly bannerEl: HTMLDivElement;
   private readonly bannerEn: HTMLDivElement;
   private readonly bannerCn: HTMLDivElement;
@@ -110,44 +148,49 @@ export class UI {
     this.hud.className = 'hud';
     this.hud.innerHTML = `
       <div class="hud__flash"></div>
-      <div class="trial"><b>TRIAL I</b><span class="mod"></span></div>
-      <div class="mute-state">SOUND ON · M</div>
+      <div class="trial"><b>TRIAL I</b><time>00:00</time><span class="mod"></span></div>
+      <div class="utilities"><button class="battle-menu">Ⅱ　菜单 · P</button><button class="mute-state">声音开 · M</button></div>
 
       <div class="boss">
         <div class="boss__name">
           THE WARDEN <span>守望者</span>
           <div class="boss__phases"><i class="on"></i><i></i></div>
+          <strong class="boss-pct"></strong>
         </div>
         <div class="bar"><div class="bar__fill"></div></div>
-        <div class="target-status">未选中 · 左键 / TAB / 1</div>
+        <div class="target-row"><span class="target-status">未选中 · 左键 / TAB / 1</span><span class="boss-detail"></span></div>
         <div class="cast">
-          <div class="cast__name"><span class="cast__en"></span><span class="cast__cn"></span></div>
+          <div class="cast__name"><span class="cast__en"></span><span class="cast__cn"></span><b class="cast-time"></b></div>
           <div class="bar"><div class="bar__fill"></div></div>
         </div>
+        <div class="concurrent"></div><div class="wave-time"></div>
       </div>
 
       <div class="banner"><div class="banner__en"></div><div class="banner__cn"></div></div>
 
       <div class="marker"><span class="marker__glyph">散</span><div class="marker__cn"></div></div>
 
+      <div class="self-cast"><div><strong></strong><span></span><b></b></div><div class="bar"><div class="bar__fill"></div></div></div>
       <div class="player">
-        <div class="player__row"><span>VITALITY · 生命</span><b class="hp-text">100 / 100</b></div>
+        <div class="player__row"><span class="job-name">剑士</span><b class="hp-text">100 / 100</b></div>
         <div class="bar player__hp"><div class="bar__fill"></div></div>
+        <div class="mp-row"><div class="bar"><div class="bar__fill"></div></div><span></span></div>
         <div class="player__meta">
           <div class="pots"></div>
           <div class="limit"><div class="limit__fill"></div></div>
+          <span class="limit-value"></span>
         </div>
       </div>
 
       <div class="skills" aria-label="技能快捷栏">
-        <button class="skill is-ready" data-skill="basic" title="三段斩 · 1"><div class="skill__glyph">斩</div><div class="skill__key">1</div></button>
+        <button class="skill is-ready" data-skill="basic" title="三段斩 · 1"><div class="skill__glyph">斩</div><div class="skill__key">1</div><div class="skill__cd"></div></button>
         <button class="skill" data-skill="pulse" title="以太爆发 · 2"><div class="skill__glyph">环</div><div class="skill__key">2</div><div class="skill__cd"></div></button>
         <button class="skill" data-skill="dash" title="无敌闪避 · 3 / 空格"><span class="skill__charge">2</span><div class="skill__glyph">步</div><div class="skill__key">3</div><div class="skill__cd"></div></button>
         <button class="skill is-big" data-skill="limit" title="极限技 · 4"><div class="skill__glyph">耀</div><div class="skill__key">4</div><div class="skill__cd"></div></button>
-        <button class="skill" data-skill="potion" title="药水 · Shift+1"><div class="skill__glyph">药</div><div class="skill__key">SHIFT+1</div></button>
+        <button class="skill" data-skill="potion" title="药水 · Shift+1"><span class="skill__charge"></span><div class="skill__glyph">药</div><div class="skill__key">SHIFT+1</div></button>
       </div>
 
-      <div class="hint"></div>
+      <div class="party-panel"></div><div class="hint"></div>
     `;
     document.body.appendChild(this.hud);
 
@@ -159,19 +202,30 @@ export class UI {
           <div class="title__mark">◈ ◈ ◈</div>
           <h1 class="title__en">ONLY RAID</h1>
           <div class="title__cn">孤 影 试 炼</div>
-          <p class="title__tag">一人 · 一剑 · 与守望者共舞</p>
-          <div class="title__start" role="button" tabindex="0">点击或按任意键开始</div>
+          <div class="job-picker">
+            <button data-job="blade"><small>01　/　MELEE</small><b>剑士</b><span>近战连斩 · 移动蓄力</span></button>
+            <button data-job="star"><small>02　/　RANGED</small><b>星术师</b><span>远程读条 · 瞬发陨星</span></button>
+            <button data-job="tank"><small>03　/　TANK</small><b>誓卫</b><span>群体嘲讽 · 团队减伤</span></button>
+            <button data-job="healer"><small>04　/　HEALER</small><b>灵愈师</b><span>群体治疗 · 全队复苏</span></button>
+          </div>
+          <div class="job-tools"><select aria-label="职业库"></select><button>✧　职业编辑器 · J</button></div>
+          <div class="raid-picker">
+            <button aria-label="上一个副本">‹</button>
+            <label><small>选择副本</small><select aria-label="选择副本"></select><span></span></label>
+            <button aria-label="下一个副本">›</button>
+          </div>
+          <button class="title__start">开始挑战　↵</button>
           <div class="title__controls">
             <span><b>W/S</b>前进 / 后退</span>
             <span><b>A/D · Q/E</b>左右平移</span>
             <span><b>左键 / TAB</b>选择目标</span>
             <span><b>右键拖动</b>旋转视角</span>
-            <span><b>1 / 2</b>攻击 / 爆发</span>
+            <span><b>1 / 2</b>攻击 / 职业技</span>
             <span><b>3 / 4</b>闪避 / 极限技</span>
             <span><b>SHIFT+1</b>药水</span>
-            <span><b>P / M</b>暂停 / 静音</span>
+            <span><b>ESC / P</b>战斗菜单</span>
           </div>
-          <div class="title__foot">SOLO TRIAL · 程序化动态配乐 · 每次进本机制随机</div>
+          <div class="title__foot">← → 切换副本　·　F8 快速挑战双星前线</div>
         </div>
       </div>
 
@@ -188,13 +242,19 @@ export class UI {
           <div class="upgrade__label">TRIAL CLEARED · 精选强化</div>
           <div class="upgrade__title">选择你的祝福</div>
           <div class="cards"></div>
+          <button class="home-action">返回主界面 · H</button>
         </div>
       </div>
 
       <div class="screen" data-screen="pause">
         <div class="screen__inner">
           <div class="pause__en">PAUSED</div>
-          <div class="pause__sub">按 P / ESC 继续</div>
+          <div class="pause__sub">战斗暂停</div>
+          <button class="resume-action">继续战斗　 ESC / P</button>
+          <button class="restart-action">重新挑战本层　 R</button>
+          <button class="sound-action">声音开 · M</button>
+          <button class="home-action">返回主界面　 H</button>
+          <small>返回主界面会结束本次试炼</small>
         </div>
       </div>
     `;
@@ -223,7 +283,6 @@ export class UI {
     this.limitCd = el(this.limitSkill, '.skill__cd');
     this.trialTitle = el(this.hud, '.trial b');
     this.trialMod = el(this.hud, '.trial .mod');
-    this.muteState = el(this.hud, '.mute-state');
     this.bannerEl = el(this.hud, '.banner');
     this.bannerEn = el(this.hud, '.banner__en');
     this.bannerCn = el(this.hud, '.banner__cn');
@@ -238,31 +297,106 @@ export class UI {
     this.upgradeScreen = el(this.screens, '[data-screen="upgrade"]');
     this.pauseScreen = el(this.screens, '[data-screen="pause"]');
     this.upgradeCards = el(this.upgradeScreen, '.cards');
+    this.node('.battle-menu').addEventListener('click', callbacks.onPause);
+    this.node('.mute-state').addEventListener('click', () => this.setSound(callbacks.onMute()));
+    el(this.pauseScreen, '.resume-action').addEventListener('click', callbacks.onPause);
+    el(this.pauseScreen, '.restart-action').addEventListener('click', callbacks.onRestart);
+    el(this.pauseScreen, '.sound-action').addEventListener('click', () => this.setSound(callbacks.onMute()));
+    this.screens.addEventListener('click', event => {
+      if ((event.target as HTMLElement).closest('.home-action')) callbacks.onHome();
+    });
+    this.titleScreen.querySelectorAll<HTMLButtonElement>('[data-job]').forEach(button => {
+      button.addEventListener('click', () => callbacks.onJob(button.dataset.job as Job));
+    });
     this.hud.querySelectorAll<HTMLButtonElement>('.skill[data-skill]').forEach((button) => {
       button.addEventListener('click', () => {
         if (this.hud.classList.contains('is-live')) this.callbacks.onAction(button.dataset.skill as CombatAction);
       });
     });
 
-    const start = el<HTMLDivElement>(this.titleScreen, '.title__start');
-    start.addEventListener('click', () => this.callbacks.onStart());
-    start.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') this.callbacks.onStart();
+    el(this.titleScreen, '.title__start').addEventListener('click', callbacks.onStart);
+    const library = el<HTMLSelectElement>(this.titleScreen,'.job-tools select');
+    library.onchange = () => { callbacks.onJob(library.value as Job); library.blur(); };
+  }
+
+  setRaidLibrary(builtins: Raid[], saved: Raid[], selected: Raid | null = null) {
+    const picker = el(this.titleScreen, '.raid-picker');
+    const menu = el<HTMLSelectElement>(picker, 'select');
+    const detail = el(picker, 'span');
+    const raids = [null, ...builtins, ...saved];
+    menu.replaceChildren(new Option('单人试炼', '0'));
+    for (const group of [builtins, saved]) {
+      if (!group.length) continue;
+      const section = document.createElement('optgroup');
+      section.label = group === saved ? '我的副本' : '内置副本';
+      for (const raid of group) section.append(new Option(raid.name));
+      menu.append(section);
+    }
+    const choose = (index: number) => {
+      menu.selectedIndex = (index + raids.length) % raids.length;
+      const raid = this.selectedRaid = raids[menu.selectedIndex];
+      const size = 1 + (raid?.allies?.length ?? 0);
+      detail.textContent = raid ? `${saved.includes(raid) ? '自制' : '内置'}　·　${size} 人　·　${raid.phases.length} 阶段　·　${raid.bossName}${raid.echo ? ' / ' + raid.echo.name : ''}` : '单人　·　随机机制　·　逐层挑战';
+      menu.title = menu.selectedOptions[0].text;
+      detail.setAttribute('title', detail.textContent);
+    };
+    menu.onchange = () => { choose(menu.selectedIndex); menu.blur(); };
+    picker.querySelectorAll('button').forEach((button, index) => {
+      button.onclick = () => { this.cycleRaid(index ? 1 : -1); button.blur(); };
     });
-    // Clicking anywhere on the title starts the run.
-    this.titleScreen.addEventListener('click', (e) => {
-      if (e.target !== start) this.callbacks.onStart();
+    this.cycleRaid = direction => choose(menu.selectedIndex + direction);
+    choose(Math.max(0, raids.indexOf(selected)));
+  }
+
+  cycleRaid: (direction: number) => void = () => {};
+
+  setJob(job: Job) {
+    const library = el<HTMLSelectElement>(this.titleScreen,'.job-tools select');
+    library.replaceChildren(...jobIds().map(id=>new Option(`${id.startsWith('custom-')?'自制':'职业'} · ${jobs[id].name}`,id)));
+    library.value = job;
+    this.titleScreen.querySelectorAll<HTMLButtonElement>('[data-job]').forEach(button => {
+      button.setAttribute('aria-pressed', String(job === button.dataset.job));
+      const profile = jobs[button.dataset.job as Job];
+      el(button,'b').textContent = profile.name;
+      el(button,'span').textContent = `${skillEffects[profile.actions.basic.effect]} · ${skillEffects[profile.actions.pulse.effect]}`;
     });
+    this.text('.job-name', `${jobs[job].name}　/　生命`);
+    for (const action of jobActions) {
+      const skill = jobs[job].actions[action];
+      const selector = `[data-skill="${action}"]`;
+      this.text(`${selector} .skill__glyph`, skill.glyph);
+      this.node(selector).title = `${skill.name} · ${skillEffects[skill.effect]} · ${targeted(skill)||skill.effect==='burst' ? skill.range+' m' : '全场'} · ${skill.cast ? `${skill.cast}s ${skill.mobile ? '可移动' : '静止读条'}` : '瞬发'} · ${skill.cost} MP · 冷却 ${skill.cooldown}s`;
+    }
+  }
+
+  setSound(muted: boolean) {
+    const text = muted ? '声音关 · M' : '声音开 · M';
+    this.text('.mute-state', text);
+    el(this.pauseScreen, '.sound-action').textContent = text;
   }
 
   /** Title screen is the only thing visible before the run. */
   showTitle(): void {
+    if (this.upgradeKeyHandler) window.removeEventListener('keydown', this.upgradeKeyHandler);
+    this.upgradeKeyHandler = null;
+    if (this.hintTimer !== null) window.clearTimeout(this.hintTimer);
+    this.hintTimer = null;
+    this.hintEl.classList.remove('on');
+    this.bannerEl.classList.remove('on');
     this.hud.classList.remove('is-live');
     this.screen('title', true);
     this.screen('death', false);
     this.screen('clear', false);
     this.screen('upgrade', false);
     this.screen('pause', false);
+  }
+
+  setEncounter(name = '守望者', phases = 2, custom = false) {
+    const header = el<HTMLElement>(this.hud, '.boss__name');
+    header.firstChild!.textContent = custom ? 'BOSS ' : 'THE WARDEN ';
+    el(header, 'span').textContent = name;
+    el(header, '.boss__phases').innerHTML = '<i></i>'.repeat(phases);
+    this.bossPhaseDots = Array.from(header.querySelectorAll('i'));
   }
 
   hideTitle(): void {
@@ -280,21 +414,60 @@ export class UI {
   }
 
   update(s: HudSnapshot): void {
-    this.targetStatus.textContent = s.targetSelected ? '已选中 · TARGET LOCKED' : '未选中 · 左键 / TAB / 1';
+    const distance = s.distance ?? 0;
+    const actions = jobs[s.job ?? 'blade'].actions;
+    if (s.enemyName) this.text('.boss__name span',s.enemyName);
+    if (s.party) {
+      const panel = this.node('.party-panel');
+      while (panel.childElementCount>s.party.length) panel.lastElementChild!.remove();
+      s.party.forEach((row,index)=>{
+        const line = panel.children[index] as HTMLElement ?? panel.appendChild(document.createElement('div'));
+        if (line.textContent!==row.label) line.textContent=row.label;
+        line.classList.toggle('hostile',!!row.enemy);
+        line.style.setProperty('--fill',`${100*row.ratio}%`);
+      });
+    }
+    const far = targeted(actions.basic) && distance > actions.basic.range;
+    const seconds = Math.floor(s.fightTime ?? 0);
+    this.text('.trial time', `${String(Math.floor(seconds / 60)).padStart(2,'0')}:${String(seconds % 60).padStart(2,'0')}`);
+    this.text('.boss-pct', `${Math.ceil(s.bossHp * 100 / Math.max(1, s.bossMax))}%`);
+    this.text('.boss-detail', `P${s.bossPhase}　${Math.ceil(s.bossHp)} / ${s.bossMax}`);
+    this.text('.target-status', s.invulnerable ? '转阶段 · 无敌' : s.targetSelected ? `${far ? '超出射程' : '已选中'} · ${distance.toFixed(1)} m` : '未选中 · 左键 / TAB / 1');
+    this.targetStatus.classList.toggle('out', s.targetSelected && far);
     this.targetStatus.classList.toggle('is-selected', s.targetSelected);
     this.bossFill.style.transform = `scaleX(${Math.max(0, s.bossHp / Math.max(1, s.bossMax))})`;
     this.bossPhaseDots.forEach((dot, i) => {
-      dot.classList.toggle('on', i === 0 || s.bossPhase === 2);
+      dot.classList.toggle('on', i < s.bossPhase);
     });
 
+    this.text('.wave-time', s.nextImpact != null ? `下一波命中　${s.nextImpact.toFixed(1)}s` : '');
     if (s.cast) {
       this.castWrap.classList.add('on');
+      this.text('.cast-time', `${s.cast.remaining.toFixed(1)}s`);
+      this.castWrap.classList.toggle('urgent', s.cast.remaining <= 0.5);
       if (this.castEn.textContent !== s.cast.name) this.castEn.textContent = s.cast.name;
       const cnText = ` · ${s.cast.cn}`;
       if (this.castCn.textContent !== cnText) this.castCn.textContent = cnText;
       this.castFill.style.transform = `scaleX(${Math.max(0, Math.min(1, s.cast.progress))})`;
     } else {
       this.castWrap.classList.remove('on');
+    }
+
+    if (s.concurrent) {
+      const group = this.node('.concurrent');
+      while (group.childElementCount > s.concurrent.length) group.lastElementChild!.remove();
+      s.concurrent.forEach((cast,index)=>{
+        const line = group.children[index] as HTMLElement ?? group.appendChild(document.createElement('div'));
+        line.textContent = `${cast.name} · ${cast.cn}　${(cast.duration-cast.elapsed).toFixed(1)}s`;
+        line.style.setProperty('--progress',`${cast.elapsed/cast.duration*100}%`);
+      });
+    }
+    this.node('.self-cast').classList.toggle('on', !!s.playerCast);
+    if (s.playerCast) {
+      this.text('.self-cast strong', s.playerCast.name);
+      this.text('.self-cast span', s.playerCast.mobile ? '可移动' : '静止施法');
+      this.text('.self-cast b', `${s.playerCast.remaining.toFixed(1)}s`);
+      this.node('.self-cast .bar__fill').style.transform = `scaleX(${s.playerCast.progress})`;
     }
 
     const hpRatio = Math.max(0, s.hp / Math.max(1, s.maxHp));
@@ -308,6 +481,11 @@ export class UI {
         : 'linear-gradient(90deg, #d8d3c9, #ffffff)';
 
     const limitPct = Math.max(0, Math.min(100, s.limit));
+    const maximum = jobs[s.job ?? 'blade'].mana;
+    const mana = s.mana ?? maximum;
+    this.text('.mp-row span',`MP ${Math.floor(mana)} / ${maximum}`);
+    this.node('.mp-row .bar__fill').style.transform = `scaleX(${mana/Math.max(1,maximum)})`;
+    this.text('.limit-value', `极限 ${Math.floor(limitPct)}%`);
     this.limitFill.style.transform = `scaleX(${limitPct / 100})`;
     this.limitWrap.classList.toggle('is-full', limitPct >= 100);
 
@@ -330,12 +508,22 @@ export class UI {
 
     const pulseRatio = s.skillCdMax > 0 ? Math.max(0, Math.min(1, s.skillCd / s.skillCdMax)) : 0;
     this.pulseCd.style.height = `${Math.round(pulseRatio * 100)}%`;
-    this.pulseSkill.classList.toggle('is-ready', s.skillCd <= 0.001);
+    this.pulseSkill.classList.toggle('is-ready', s.skillCd <= 0.001 && mana>=actions.pulse.cost);
 
     this.limitCd.style.height = `${Math.round((1 - limitPct / 100) * 100)}%`;
-    this.limitSkill.classList.toggle('is-ready', limitPct >= 100);
+    this.limitSkill.classList.toggle('is-ready', limitPct >= 100 && !s.limitCd && mana>=actions.limit.cost);
+    this.text('[data-skill="limit"] .skill__glyph', s.limitCd>0 ? s.limitCd.toFixed(1) : actions.limit.glyph);
 
-    this.muteState.textContent = s.muted ? 'SOUND OFF · M' : 'SOUND ON · M';
+    this.text('.mute-state', s.muted ? '声音关 · M' : '声音开 · M');
+    for (const action of jobActions) {
+      const skill = actions[action];
+      this.node(`[data-skill="${action}"]`).classList.toggle('out',mana<skill.cost || (targeted(skill) && distance>skill.range));
+    }
+    this.node('[data-skill="basic"] .skill__cd').style.height = `${Math.min(100, (s.attackCd ?? 0) / (s.attackCdMax || 1) * 100)}%`;
+    this.text('[data-skill="pulse"] .skill__glyph', s.skillCd > 0 ? s.skillCd.toFixed(1) : actions.pulse.glyph);
+    this.text('[data-skill="dash"] .skill__glyph', !s.dashReady && s.dashSeconds > 0 ? s.dashSeconds.toFixed(1) : '步');
+    this.text('[data-skill="potion"] .skill__charge', String(s.potions));
+    this.node('[data-skill="potion"]').classList.toggle('is-ready', s.potions > 0 && s.hp < s.maxHp && s.potionCd <= 0);
 
     if (s.marker) {
       this.markerEl.classList.add('on');
@@ -392,18 +580,16 @@ export class UI {
     inner.innerHTML = `
       <div class="result__label">TRIAL ${roman(stats.tier)} · 试炼失败</div>
       <div class="result__en">TRIAL FAILED</div>
-      <div class="result__sub">你的意志消散在守望者的光里</div>
+      <div class="result__sub">调整走位，再次挑战</div>
       <div class="result__stats">
         <div class="stat"><span>SURVIVED · 存活</span><b>${stats.time.toFixed(1)}s</b></div>
-        <div class="stat"><span>WARDEN · 剩余</span><b>${Math.ceil(stats.bossPct)}%</b></div>
+        <div class="stat"><span>BOSS · 剩余</span><b>${Math.ceil(stats.bossPct)}%</b></div>
       </div>
-      <div class="result__action" role="button" tabindex="0">按 R 或点击重试</div>
+      <button class="result__action">重新挑战 · R</button>
+      <button class="home-action">返回主界面 · H</button>
     `;
     const action = el<HTMLDivElement>(inner, '.result__action');
     action.addEventListener('click', () => this.callbacks.onRetry());
-    this.deathScreen.onclick = (e) => {
-      if (e.target !== action) this.callbacks.onRetry();
-    };
     this.screen('death', true);
   }
 
@@ -411,18 +597,19 @@ export class UI {
     this.screen('death', false);
   }
 
-  showClear(stats: ClearStats): void {
+  showClear(stats: ClearStats, custom = false): void {
     const inner = el<HTMLDivElement>(this.clearScreen, '.screen__inner');
     inner.innerHTML = `
       <div class="result__label">TRIAL ${roman(stats.tier)} · 试炼完成</div>
       <div class="result__en">TRIAL CLEARED</div>
-      <div class="result__sub">守望者的核心归于沉寂</div>
+      <div class="result__sub">${custom ? '副本试打完成' : '守望者的核心归于沉寂'}</div>
       <div class="result__stats">
         <div class="stat"><span>CLEAR TIME · 用时</span><b>${stats.time.toFixed(1)}s</b></div>
         <div class="stat"><span>VITALITY · 剩余生命</span><b>${Math.ceil(stats.hp)}</b></div>
-        <div class="stat"><span>NEXT · 下一试炼</span><b>${roman(stats.tier + 1)}</b></div>
+        ${custom ? '' : `<div class="stat"><span>NEXT · 下一试炼</span><b>${roman(stats.tier + 1)}</b></div>`}
       </div>
-      <div class="result__action" role="button" tabindex="0">抽取强化</div>
+      <button class="result__action">${custom ? '再次试打' : '抽取强化'}　↵</button>
+      <button class="home-action">返回主界面 · H</button>
     `;
     el<HTMLDivElement>(inner, '.result__action').addEventListener('click', () =>
       this.callbacks.onContinue(),

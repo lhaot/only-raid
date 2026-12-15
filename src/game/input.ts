@@ -30,6 +30,8 @@ export interface InputSnapshot {
   retry: boolean;
   muted: boolean;
   anyPressed: boolean;
+  confirm: boolean;
+  home: boolean;
 }
 
 function codeOf(e: KeyboardEvent): string {
@@ -50,6 +52,7 @@ export class Input {
     limit: false, potion: false, selectNext: false, selectAt: null,
     cameraDx: 0, cameraDy: 0, cameraDrag: false, cameraFacing: Math.PI, zoom: 0,
     deselect: false, pause: false, retry: false, muted: false, anyPressed: false,
+    confirm: false, home: false,
   };
 
   private readonly down = new Set<string>();
@@ -282,6 +285,8 @@ export class Input {
     s.deselect = this.pressed.has('Escape');
     s.pause = this.pressed.has('KeyP');
     s.retry = this.pressed.has('KeyR');
+    s.confirm = this.pressed.has('Enter') || this.pressed.has('NumpadEnter');
+    s.home = this.pressed.has('KeyH');
     s.muted = this.pressed.has('KeyM');
     s.anyPressed = this.pressed.size > 0 || this.selectAt !== null;
     this.pressed.clear();

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { constrain, drawSkill, sequence, zonesFor, type CastEvent, type Raid } from './raid';
 import type { CombatApi } from './types';
 import { buildMechanicQueue, type Mechanic } from './mechanics';
 import { glowTexture, makeFloorGlow } from './glow';
 import { dampAngle, randRange } from './util';
 
 export interface BossCast {
+  source?:number;
   name: string;
   cn: string;
   duration: number;
@@ -33,17 +35,22 @@ const PHASE2_EDGE = 0xffb0a4;
 export class Boss {
   readonly group: THREE.Group;
   readonly position: THREE.Vector3;
-  readonly radius = 2.15;
+  readonly radius:number = 2.15;
 
   name = 'THE WARDEN';
   cn = '守望者';
 
   maxHp = 4200;
   hp = 4200;
-  phase: 1 | 2 = 1;
+  phase = 1;
+  private pendingSkill = -1;
+  private previousSkill = -1;
   alive = true;
   invulnerable = false;
   cast: BossCast | null = null;
+  readonly casts: BossCast[] = [];
+  private events: CastEvent[] = [];
+  private stepTime = 0;
 
   private time = 0;
   private idleTimer = 1.8;
@@ -221,18 +228,23 @@ export class Boss {
     this.hp = maxHp;
   }
 
-  reset(): void {
+  reset(raid?: Raid | null): void {
+    this.position.set(raid?.boss.x ?? 0, 0, raid?.boss.z ?? 0);
+    this.cursor = 0;
+    this.pendingSkill = this.previousSkill = -1;
     this.hp = this.maxHp;
     this.phase = 1;
     this.alive = true;
     this.invulnerable = false;
     this.cast = null;
+    this.events = [];
+    this.casts.length = 0;
     this.queue = [];
     this.lastId = '';
     this.phaseTransition = 0;
     this.deathTimer = 0;
     this.hitFlash = 0;
-    this.idleTimer = 1.9;
+    this.idleTimer = raid ? 0 : 1.9;
     this.group.visible = true;
     this.coreGroup.scale.setScalar(1);
     this.coreGroup.visible = true;
@@ -275,7 +287,7 @@ export class Boss {
     }
 
     this.emberTimer -= dt;
-    if (this.emberTimer <= 0 && this.alive) {
+    if (this.emberTimer <= 0 && this.alive && this.hp>0) {
       this.emberTimer = this.phase === 2 ? 0.07 : 0.14;
       const color = this.phase === 2 ? PHASE2_GLOW : PHASE1_GLOW;
       api.fx.burst(
@@ -303,7 +315,7 @@ export class Boss {
     this.innerMat.emissiveIntensity = (this.phase === 2 ? 2.9 : 1.9) + flash * 2.2;
     this.edgeMat.opacity = 0.78 + Math.sin(this.time * 1.7) * 0.12 + flash * 0.4;
 
-    if (!this.alive) {
+    if (!this.alive && !api.battle.echo.alive) {
       this.deathTimer += dt;
       const shrink = Math.max(0.001, 1 - this.deathTimer / 1.1);
       this.coreGroup.scale.setScalar(shrink);
@@ -317,9 +329,10 @@ export class Boss {
     }
 
     // Face the player slowly while idle.
+    const focus = api.aggro(0);
     const targetFacing = Math.atan2(
-      api.player.position.x - this.position.x,
-      api.player.position.z - this.position.z,
+      focus.x - this.position.x,
+      focus.z - this.position.z,
     );
     this.group.rotation.y = dampAngle(this.group.rotation.y, targetFacing, 2.2, dt);
 
@@ -328,6 +341,14 @@ export class Boss {
       return;
     }
 
+    if (api.raid) {
+      if (this.pendingSkill >= 0 && this.idleTimer <= 0) this.advanceEvents(api,api.raid,dt);
+      else this.runPhase(api, api.raid, dt);
+      const progress = this.cast ? this.cast.elapsed/this.cast.duration : 0;
+      this.castHaloMat.opacity = this.casts.some(cast=>cast.source === 0) ? 0.16 + progress*0.34 : 0;
+      this.castHalo.scale.setScalar(1+progress*0.05);
+      return;
+    }
     if (this.phaseTransition > 0) {
       this.phaseTransition -= dt;
       if (Math.sin(this.phaseTransition * 20) > 0.7) {
@@ -372,9 +393,72 @@ export class Boss {
     }
   }
 
+  private cursor = 0;
+
+  private runPhase(api: CombatApi, raid: Raid, dt: number) {
+    const next = raid.phases[this.phase];
+    if (next && (next.trigger === 'hp' ? this.hpRatio * 100 <= next.threshold : api.fightTime >= next.threshold)) {
+      this.phase++;
+      api.resizeArena(this.phase);
+      this.pendingSkill = this.previousSkill = -1;
+      this.cursor = 0;
+      this.applyPhaseColors();
+      api.toast(`PHASE ${this.phase}`, raid.bossName, 1.2);
+    }
+    const phase = raid.phases[this.phase - 1];
+    if (this.pendingSkill < 0) {
+      const pick = drawSkill(phase, this.cursor++, this.previousSkill);
+      this.pendingSkill = pick.skill;
+      this.events = sequence(pick);
+      this.idleTimer = pick.wait;
+    }
+    const player = api.aggro?.(0) ?? api.player.position;
+    const distance = Math.hypot(player.x-this.position.x,player.z-this.position.z);
+    if (this.hp>0 && distance > 3 && phase.speed) {
+      const ratio = Math.min(dt * phase.speed, distance - 3) / distance;
+      this.position.x += (player.x-this.position.x)*ratio;
+      this.position.z += (player.z-this.position.z)*ratio;
+      constrain(raid, this.position, 2.2);
+    }
+    this.idleTimer -= dt;
+    if (this.idleTimer > 0) return;
+    this.previousSkill = this.pendingSkill;
+    this.stepTime = 0;
+    this.advanceEvents(api,raid,0);
+  }
+
+  private advanceEvents(api:CombatApi,raid:Raid,dt:number) {
+    this.stepTime += dt;
+    for (let index = this.casts.length-1; index >= 0; index--) {
+      const cast = this.casts[index];
+      cast.elapsed += dt;
+      if (cast.elapsed >= cast.duration) this.casts.splice(index,1);
+    }
+    while (this.events.length && this.events[0].at <= this.stepTime + 1e-8) {
+      const event = this.events.shift()!;
+      const skill = raid.skills[event.skill];
+      const echo = event.source === 'echo' ? raid.echo : undefined;
+      const source = echo ? 1 : 0;
+      if (echo ? echo.hp && !api.battle.echo.alive : this.hp<=0) continue;
+      const origin = echo ?? this.position;
+      const player = api.player.position;
+      const zones = zonesFor(skill,origin,player,raid,Math.random,{
+        time:api.fightTime,hp:this.hpRatio*100,marked:api.vulnerability>0,aggro:api.aggro?.(source),
+        distance:Math.hypot(player.x-origin.x,player.z-origin.z),receiver:raid.allies?.[api.zones.receiver],
+      });
+      if (!zones.length) continue;
+      const duration = skill.cast + Math.max(...zones.map(zone => zone.delay ?? 0));
+      this.casts.push({source,name:skill.name,cn:echo?.name ?? raid.bossName,duration,elapsed:0});
+      api.audio.playSfx('cast');
+      for (const zone of zones) api.zones.add({...zone,source});
+    }
+    this.cast = this.casts[0] ?? null;
+    if (!this.cast && !this.events.length) this.pendingSkill = -1;
+  }
+
   private startMechanic(api: CombatApi): void {
     if (this.queue.length === 0) {
-      this.queue = buildMechanicQueue(this.phase);
+      this.queue = buildMechanicQueue(this.phase === 1 ? 1 : 2);
     }
     let mechanic = this.queue.shift();
     if (!mechanic) return;
@@ -393,16 +477,27 @@ export class Boss {
     mechanic.start(api, this);
   }
 
+  cancelSource(source:number) {
+    for (let index=this.casts.length-1;index>=0;index--) if (this.casts[index].source===source) this.casts.splice(index,1);
+    this.cast = this.casts[0] ?? null;
+  }
+
   takeDamage(api: CombatApi, amount: number): void {
     if (!this.alive || this.invulnerable) return;
     this.hp -= amount;
     this.hitFlash = 0.18;
     if (this.hp <= 0) {
       this.hp = 0;
+      if (api.battle?.echo.alive) {
+        this.alive = false;
+        this.group.visible = false;
+        api.fx.burst(this.position.x,2.7,this.position.z,0xffbb77,60,6);
+        return;
+      }
       this.die(api);
       return;
     }
-    if (this.phase === 1 && this.hp <= this.maxHp * 0.5) {
+    if (!api.raid && this.phase === 1 && this.hp <= this.maxHp * 0.5) {
       this.beginPhaseTwo(api);
     }
   }
@@ -427,6 +522,8 @@ export class Boss {
   }
 
   private die(api: CombatApi): void {
+    this.events = [];
+    this.casts.length = 0;
     this.alive = false;
     this.invulnerable = true;
     this.cast = null;

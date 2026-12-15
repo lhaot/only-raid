@@ -1,0 +1,87 @@
+.forge-toggle,.forge {position:fixed;z-index:55;font:13px var(--display);color:#dce8f0;letter-spacing:.02em}
+.forge-toggle {left:20px;bottom:22px;padding:11px 18px;background:#101a22ec;border:1px solid #659896;border-radius:6px;color:#99ede3;cursor:pointer}
+.forge-toggle:hover {background:#204142}
+.forge:not([hidden]) {inset:0;display:grid;grid-template-columns:clamp(145px,18vw,230px) 1fr clamp(215px,24vw,310px);grid-template-rows:54px minmax(0,1fr) 121px 27px;background:#10151e;--line:#283240;--mint:#75e1cf;--muted:#95a7ba}
+.forge * {box-sizing:border-box;min-width:0}
+.forge header,.forge .track,.forge h3,.forge .pair,.forge .layers,.forge .steps {display:flex;align-items:center;gap:7px}
+.forge header {grid-column:1/-1;border-bottom:1px solid var(--line);padding:0 14px;background:#151d28}
+.forge strong {color:var(--mint);font-size:15px;margin-right:12px;white-space:nowrap}
+.forge header i {flex:1}
+.forge button,.forge input,.forge select {font:inherit;color:inherit;border:1px solid #344051;border-radius:5px;background:#1b2533;padding:7px 10px;cursor:pointer;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.forge button:hover,.forge select:hover {background:#2b3948;color:white}
+.forge button.primary {background:var(--mint);color:#092826;font-weight:700;padding-inline:17px}
+.forge header select {width:100px}
+.forge nav,.forge aside {overflow:auto;padding:13px;scrollbar-width:thin;scrollbar-color:#405063 transparent}
+.forge nav {border-right:1px solid var(--line);grid-row:2/4}
+.forge aside {grid-column:3;grid-row:2/4;border-left:1px solid var(--line);padding:17px}
+.forge nav button {display:block;width:100%;text-align:left;border-color:transparent;background:transparent;padding:10px 8px;margin:2px 0}
+.forge nav button:hover {background:#1c2836}
+.forge nav b {color:#f6ac76;margin-right:6px}
+.forge button.selected {background:#183536;border-color:#376763;color:var(--mint)}
+.forge button.add,.forge button.remove {color:var(--muted);font-size:12px}
+.forge button.remove {color:#ffa59c;margin-top:7px}
+.forge h4,.forge h3 {font-size:12px;letter-spacing:.09em;color:var(--muted);margin:21px 5px 8px}
+.forge h3 {color:#e2edf8;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;margin:18px 0 12px;font-size:14px}
+.forge h3:first-child,.forge h4:first-child {margin-top:2px;padding-top:0;border:0}
+.forge label {display:block;color:var(--muted);font-size:12px;margin:0 0 12px;flex:1}
+.forge label>* {display:block;margin-top:5px;width:100%;height:33px;font-size:13px;color:#e2edf8;background:#0b111a;padding:5px 8px}
+.forge input,.raid-dialog input,.raid-dialog textarea {-webkit-user-select:text;user-select:text;cursor:text}
+.raid-dialog {width:min(440px,85vw);padding:0;color:#dce8f0;background:#151d28;border:1px solid #405063;border-radius:12px;box-shadow:0 20px 70px #0009;font:14px var(--display)}
+.raid-dialog::backdrop {background:#040911bc}
+.raid-dialog form {display:grid;gap:16px;padding:24px;grid-template-columns:minmax(0,1fr)}
+.raid-dialog h2 {font-size:18px;color:#75e1cf;margin:0 0 4px}
+.raid-dialog label,.raid-dialog output {color:#a9bdce;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.raid-dialog .error,.raid-dialog .warning {color:#ffb675}
+.raid-dialog input:not([type=checkbox]),.raid-dialog textarea {display:block;box-sizing:border-box;width:100%;margin-top:7px;background:#0b111a;color:#e2edf8;border:1px solid #344051;border-radius:6px;padding:10px;font:15px var(--display)}
+.raid-dialog textarea {height:min(24vh,200px);resize:vertical;font:12px/1.5 monospace}
+.raid-dialog input[type=file] {border-style:dashed;cursor:pointer;font-size:13px}
+.raid-dialog .commands,.raid-dialog .transfer:not([hidden]) {display:flex;justify-content:flex-end;gap:10px}
+.raid-dialog .commands {border-top:1px solid #2a3644;padding-top:16px}
+.raid-dialog button,.raid-dialog a {font:inherit;text-decoration:none;color:inherit;background:#1b2836;border:1px solid #394a60;padding:9px 15px;border-radius:6px;cursor:pointer}
+.raid-dialog .transfer>* {flex:1;text-align:center;white-space:nowrap}
+.raid-dialog button[type=submit],.raid-dialog a {background:#75e1cf;color:#092826;font-weight:700;border-color:transparent}
+.raid-dialog button:disabled {opacity:.45;cursor:default}
+.raid-dialog :focus-visible {outline:1px solid #75e1cf}
+.raid-dialog button:hover,.raid-dialog a:hover {filter:brightness(1.15)}
+.forge :focus-visible {outline:1px solid var(--mint)}
+.forge .pair>* {flex:1}
+.forge .pair+button {margin-top:8px}
+.forge .layers {flex-wrap:wrap;margin-bottom:12px}
+.forge .layers button,.forge h3 button,.forge .track button {font-size:12px;padding:5px 8px}
+.forge main {position:relative;overflow:hidden;background:radial-gradient(ellipse,#162734,transparent 74%),radial-gradient(#243040 1px,transparent 1px) center/18px 18px,#090f18}
+.forge svg {width:100%;height:100%;touch-action:none}
+.forge [data-drag] {cursor:grab}
+.forge .caption,.forge .legend {position:absolute;left:16px;top:12px;pointer-events:none;text-shadow:0 1px 4px black}
+.forge .legend {top:auto;bottom:11px;color:#ffb675;font-size:11px}
+.forge .legend span {color:#93ddfc}
+.forge .legend em,.forge .legend i,.forge .legend b {font-style:normal;font-weight:500}
+.forge .legend b {color:#ff95a3}.forge .legend i {color:#ceafff}
+.forge main:has(.preview-tools) {display:grid;grid-template-rows:minmax(0,1fr) auto;padding-top:26px}
+.forge main:has(.preview-tools) .legend {bottom:66px;background:#0b111acc;padding:3px 5px;border-radius:3px;left:8px}
+.forge .preview-tools {display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px 10px;background:#101a26dc;border-top:1px solid var(--line)}
+.forge .preview-tools button {font-size:11px;padding:5px 7px}
+.forge .preview-tools select {font-size:11px;padding:5px}
+.forge main:has(.score) .legend {bottom:auto;top:34px}
+.forge .score {width:100%;position:relative;overflow:auto;max-height:110px;scrollbar-width:thin}
+.forge .score>div {height:22px;background:#0b121d;margin-bottom:2px}
+.forge .score button {display:block;padding:2px 6px;height:22px;background:#513629;color:#ffd4a4;text-align:left;border:1px solid #895a38;border-radius:3px}
+.forge .score .echo {background:#382c54;border-color:#705895;color:#e2d2ff}
+.forge .score button:hover {filter:brightness(1.4)}
+.forge .score>div:after {content:'';position:absolute;left:var(--cursor);height:22px;border-left:1px solid white;pointer-events:none;transform:translateY(-22px)}
+.forge .preview-label {margin-left:auto;color:var(--mint);font-size:11px;font-variant-numeric:tabular-nums}
+.forge #preview-time {width:100%;margin:0;height:17px;accent-color:var(--mint);cursor:ew-resize;padding:0}
+.forge .pool {margin-top:8px}
+.forge .event {--accent:#f9b26d;padding:10px;margin:10px 0;background:#192332;border-left:2px solid var(--accent);border-radius:4px}
+.forge .event.echo {--accent:#c19aff}
+.forge .event input[type=range] {appearance:none;width:100%;height:9px;padding:0;margin:2px 0 13px;accent-color:var(--accent);cursor:ew-resize;background:linear-gradient(90deg,#0a101a var(--start),var(--accent) var(--start) var(--end),#0a101a var(--end))}
+.forge .event button {font-size:11px;margin:0;padding:5px}
+.forge .pool button {max-width:100%}
+@media(max-width:700px){.forge .preview-tools button{padding:4px}.forge main:has(.preview-tools) .legend{top:30px;bottom:auto}}
+.forge footer {padding:9px 15px;border-top:1px solid var(--line);background:#131b26;overflow:hidden}
+.forge .track {justify-content:space-between;font-weight:600}
+.forge .steps {overflow:auto;padding:8px 0;scrollbar-width:thin}
+.forge .steps button {flex:none;min-width:100px;text-align:left;border-left:3px solid #f6ac76}
+.forge small {color:var(--muted);font-size:11px;line-height:1.6;display:block}
+.forge output {grid-column:1/-1;background:#1a2732;font-size:12px;padding:5px 16px;color:var(--mint)}
+@media(max-width:800px){.forge:not([hidden]){grid-template-columns:125px 1fr 188px;font-size:12px}.forge header{gap:4px;padding:0 6px}.forge header button,.forge header select{padding:5px}.forge strong{margin:0;font-size:12px}.forge header select{width:75px}.forge nav,.forge aside{padding:9px}.forge .caption,.forge .legend{font-size:10px;left:6px}}
+@media(max-width:590px){.forge:not([hidden]){grid-template-columns:1fr 46%;grid-template-rows:76px 52px 1fr 110px 29px}.forge header{flex-wrap:wrap;align-content:center}.forge nav{grid-area:2/1/3/3;display:flex;overflow:auto;padding:4px}.forge nav button{width:auto;flex:none}.forge nav h4{display:none}.forge aside{grid-area:3/2/5/3}.forge main{grid-area:3/1}.forge footer{grid-area:4/1;padding:6px}.forge .track{font-size:10px}.forge .track button{padding:4px;font-size:10px}}

@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { attachSummerBridge } from '@summer/bridge';
 import { buildArena, disposeArena, type LevelManifest } from './game/arena';
 import { Game } from './game/game';
+import { mountEditor } from './game/editor';
+import { mountJobEditor } from './game/jobEditor';
+import { animateStage, stage } from './game/stage';
+import './game/combat.css';
 
 const levelModules = import.meta.glob<LevelManifest>('../levels/*.level.json', {
   eager: true,
@@ -71,6 +75,19 @@ if (!initialLevel) {
 applyLevel(initialLevel);
 
 game = new Game(scene, camera, renderer);
+const disposeJobEditor = mountJobEditor(game);
+let customWorld: THREE.Group | null = null;
+const editor = mountEditor(game, raid => {
+  const entering = !customWorld;
+  if (customWorld) disposeArena(customWorld, scene);
+  customWorld = raid ? stage(raid) : null;
+  if (customWorld) scene.add(customWorld);
+  worldGroup?.children.forEach(child => {
+    if (!child.userData.__summerEntityRoot) return;
+    if (raid && entering) child.userData.previousVisible = child.visible;
+    child.visible = raid ? false : child.userData.previousVisible;
+  });
+});
 
 // Dev-only convenience for automated screenshots: ?autostart=1 skips the title.
 if (new URLSearchParams(window.location.search).get('autostart') === '1') {
@@ -92,7 +109,22 @@ const bridge = attachSummerBridge({
   activeScene: activeScenePath,
   getState: () => ({
     level_name: initialLevel.name,
-    game_state: game?.state ?? 'title',
+    game_state: document.querySelector('.job-editor[open]') ? 'job_editor' : game?.editing ? 'editor' : game?.state ?? 'title',
+    custom_raid: game?.raid?.name ?? null,
+    arena_width: game?.raid?.width,
+    mechanic: game?.zones.cue,
+    target_index:game?.targetIndex,
+    echo_hp:game?.battle.echo.hp,
+    ally_hp:game?.battle.hp,
+    threats:game?.battle.threat.map((table,index)=>({target:game?.battle.leader(index),scores:table.scores,forced:table.forced})),
+    raid_casts: game?.boss.casts.map(cast=>[cast.cn,cast.name]),
+    receiver: game?.zones.receiver,
+    vulnerability: game?.vulnerability,
+    paused: game?.paused ?? false,
+    job: game?.player.job,
+    mp: game?.player.mana,
+    max_mp: game?.player.profession.mana,
+    player_cast: game?.player.cast ? { ...game.player.cast } : null,
     tier: game?.tier ?? 1,
     player_hp: game ? Math.round(game.player.hp) : 0,
     player_max_hp: game ? Math.round(game.player.maxHp) : 0,
@@ -114,6 +146,8 @@ const bridge = attachSummerBridge({
     boss_max_hp: game ? Math.round(game.boss.maxHp) : 0,
     boss_phase: game?.boss.phase ?? 1,
     boss_cast: game?.boss.cast?.name ?? null,
+    zones_active: game?.zones.activeCount ?? 0,
+    zones_visible: scene.children.filter(child => child.name.startsWith('Zone_') && child.visible).length,
     fight_time: game ? Math.round(game.fightTime * 10) / 10 : 0,
   }),
   setMode: (nextMode) => {
@@ -168,6 +202,8 @@ function animate(now: number): void {
 
   bridge.tick(rawDt, (dt) => {
     game?.update(dt);
+    if (game?.raid && customWorld) animateStage(customWorld,game.fightTime,game.zones.receiver,game.boss.casts.some(cast=>cast.source === 1),game.battle,game.raid);
+    editor.update();
   });
 
   if (!firstFrameRendered) {
@@ -205,6 +241,9 @@ if (import.meta.hot) {
     bridge.dispose();
     resizeObserver?.disconnect();
     window.removeEventListener('resize', handleResize);
+    editor.dispose();
+    disposeJobEditor();
+    if (customWorld) disposeArena(customWorld, scene);
     game?.dispose();
     if (worldGroup) disposeArena(worldGroup, scene);
     renderer.dispose();

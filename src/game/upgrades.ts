@@ -84,7 +84,7 @@ export const UPGRADES: Upgrade[] = [
     id: 'aether_flow',
     name: 'AETHER FLOW',
     cn: '以太回流',
-    desc: 'E 技能冷却 -22%',
+    desc: '2 技能冷却 -22%',
     glyph: '环',
     rarity: 'rare',
     apply: (s) => {
