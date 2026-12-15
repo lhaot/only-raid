@@ -337,7 +337,7 @@ export class Boss {
     this.group.rotation.y = dampAngle(this.group.rotation.y, targetFacing, 2.2, dt);
 
     if (!active) {
-      this.castHaloMat.opacity = 0;
+      this.castHaloMat.opacity = this.casts.some(cast=>cast.source===0) ? 0.35 : 0;
       return;
     }
 

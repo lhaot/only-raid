@@ -1,0 +1,18 @@
+.play-modes {display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(416px,90vw)}
+.screens .play-modes button {width:100%;margin:0;padding:14px 4px;font:600 14px var(--display);letter-spacing:.09em;border:0;border-radius:5px}
+.screens .online-open,.online-room [data-create] {background:#86e4d2;color:#0c2c2b}
+.screens .online-open:hover {background:#acfff1}
+.online-room .room-meta {color:#e8c89e;overflow-wrap:anywhere}
+.online-room select {display:block;width:100%;margin-top:6px;border:1px solid #344051;border-radius:6px;color:#e2edf8;background:#0b111a;padding:10px;font:14px var(--display);cursor:pointer}
+.online-room section:not([hidden]) {display:grid;gap:13px}
+.online-room .room-join,.online-room .room-code,.online-room .roster>div {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.online-room .room-join input {margin:0;min-width:0;flex:1;letter-spacing:.14em}
+.online-room .room-split {font-size:12px;text-align:center;color:#98b2ca}
+.online-room .room-code {padding:13px;background:#0e1720;border-radius:6px;border:1px solid #384f5e}
+.online-room strong {font:600 24px monospace;color:#8fe6d7;letter-spacing:.1em}
+.online-room strong,.online-room output {-webkit-user-select:text;user-select:text}
+.online-room .roster>div {border-bottom:1px solid #2c3d4f;padding:10px 4px;overflow-wrap:anywhere}
+.online-room .roster span {color:#93c5e8}
+.online-room .commands {flex-wrap:wrap}
+.peer-tag {position:fixed;transform:translate(-50%,-100%);pointer-events:none;color:#9affde;font:600 12px var(--display);text-shadow:0 1px 3px black;z-index:4;white-space:nowrap}
+.peer-tag.fallen {color:#ff9b96}

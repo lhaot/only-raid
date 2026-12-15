@@ -92,6 +92,29 @@ export class ZoneManager {
     return this.zones.length;
   }
 
+  syncOnline(hazards:import('../../server/match').Hazard[],players:{x:number;z:number}[]) {
+    const active=new Set(hazards.map(zone=>zone.id));
+    for(let index=this.zones.length-1;index>=0;index--) {
+      if(!active.has(this.zones[index].group.userData.onlineId)) this.remove(index);
+    }
+    const known=new Map(this.zones.map(zone=>[zone.group.userData.onlineId,zone]));
+    for(const hazard of hazards) {
+      let zone=known.get(hazard.id);
+      if(!zone) {
+        this.add({...hazard,delay:0});zone=this.zones[this.zones.length-1];
+        zone.group.userData.onlineId=hazard.id;
+      }
+      zone.elapsed=hazard.age;
+      zone.group.visible=true;
+      zone.group.position.set(hazard.x,ZONE_Y,hazard.z);
+      this.setTelegraphLook(zone,Math.min(1,hazard.age/hazard.windup),zone.spec.color ?? 'danger',hazard.age>=hazard.windup);
+      if(hazard.effect==='tether' && zone.beam) {
+        const focus=players[hazard.victim],dx=focus.x-hazard.x,dz=focus.z-hazard.z;
+        zone.beam.position.set(dx/2,1,dz/2);zone.beam.rotation.y=Math.atan2(dx,dz);zone.beam.scale.z=Math.hypot(dx,dz);
+      }
+    }
+  }
+
   get nextImpact() {
     let next: { remaining: number; duration: number } | null = null;
     for (const zone of this.zones) {

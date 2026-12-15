@@ -214,7 +214,7 @@ export class UI {
             <label><small>选择副本</small><select aria-label="选择副本"></select><span></span></label>
             <button aria-label="下一个副本">›</button>
           </div>
-          <button class="title__start">开始挑战　↵</button>
+          <div class="play-modes"><button class="title__start">单人挑战　↵</button><button class="online-open">联机组队　·　L</button></div>
           <div class="title__controls">
             <span><b>W/S</b>前进 / 后退</span>
             <span><b>A/D · Q/E</b>左右平移</span>

@@ -413,7 +413,7 @@ export function mountEditor(game: Game, setStage: (raid: Raid | null) => void) {
   root.onlostpointercapture = () => { if (drag) { drag = undefined; render(); } };
   toggle.onclick = edit;
   function shortcut(event: KeyboardEvent) {
-    if (dialogs.open || document.querySelector('.job-editor[open]')) return;
+    if (game.online || dialogs.open || document.querySelector('dialog[open]')) return;
     if (game.editing && (event.metaKey || event.ctrlKey) && event.code === 'KeyS') {
       event.preventDefault(); event.stopImmediatePropagation(); save(); return;
     }
@@ -445,7 +445,7 @@ export function mountEditor(game: Game, setStage: (raid: Raid | null) => void) {
   window.addEventListener('keydown', shortcut, true);
   return {
     update() {
-      toggle.hidden = game.editing || (!game.raid && game.state !== 'title');
+      toggle.hidden = !!game.online || game.editing || (!game.raid && game.state !== 'title');
       toggle.classList.toggle('in-raid', !!game.raid);
       const text = game.raid ? '← 返回编辑器 · F2' : '◇　副本编辑器 · E';
       if (toggle.textContent !== text) toggle.textContent = text;

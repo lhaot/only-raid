@@ -575,6 +575,12 @@ export class Player {
     this.slashMat.opacity = 0;
   }
 
+  onlineVisuals(api:CombatApi,dt:number,attack:boolean) {
+    if(attack) this.swingT=1;
+    this.walkPhase+=this.moving?dt*12:0;
+    this.updateVisuals(api,dt,this.alive);
+  }
+
   private updateVisuals(api: CombatApi, dt: number, alive: boolean): void {
     const bodyY = this.moving ? Math.abs(Math.sin(this.walkPhase)) * 0.055 : 0;
     this.body.position.y = damp(this.body.position.y, bodyY, 18, dt);

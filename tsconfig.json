@@ -19,5 +19,5 @@
       "@summer/bridge": ["./.summer/bridge/client.ts"]
     }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "server", "vite.config.ts"]
 }

@@ -37,6 +37,7 @@ export class Game implements CombatApi {
   vulnerability = 0;
   onResizeArena?: (raid:Raid) => void;
   editing = false;
+  online?: {update:(input:InputSnapshot,dt:number)=>void; menu:()=>void; party:NonNullable<HudSnapshot['party']>;focus:import('./raid').Point[]};
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
@@ -61,7 +62,7 @@ export class Game implements CombatApi {
   battle = new Battle(null);
   targetIndex = 0;
   get enemy() { return this.targetIndex ? this.battle.echo : this.boss; }
-  aggro(source:number) { return this.battle.aggro(this,source); }
+  aggro(source:number) { return this.online?.focus[source] ?? this.battle.aggro(this,source); }
 
   private time = 0;
   paused = false;
@@ -263,7 +264,7 @@ export class Game implements CombatApi {
   }
 
   private beginTier(): void {
-    this.modifier = rollModifier(this.tier);
+    this.modifier = this.online ? null : rollModifier(this.tier);
     this.stats = { ...this.runStats };
     this.damageDealtMult = 1;
     this.damageTakenMult = 0.82 * Math.pow(1.09, this.tier - 1);
@@ -480,6 +481,7 @@ export class Game implements CombatApi {
     _raw: number,
     input: InputSnapshot,
   ): void {
+    if(this.online) {this.online.update(input,dt);return;}
     this.fightTime += dt;
     this.vulnerability = Math.max(0,this.vulnerability-dt);
     this.processTimers();
@@ -565,6 +567,7 @@ export class Game implements CombatApi {
   }
 
   private togglePause(): void {
+    if(this.online) {this.online.menu();return;}
     if (this.state !== 'fighting') return;
     this.paused = !this.paused;
     this.input.clear();
@@ -888,6 +891,7 @@ export class Game implements CombatApi {
   }
 
   private partyRows() {
+    if(this.online) return this.online.party;
     const rows:NonNullable<HudSnapshot['party']> = [];
     const raid = this.raid;
     if (raid?.battle || this.battle.echo.maxHp) {

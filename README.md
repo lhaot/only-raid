@@ -10,6 +10,16 @@ npm run dev
 
 Choose Sword (`1`), Starcaster (`2`), 誓卫 (`3`) or 灵愈师 (`4`). Pick a raid from 选择副本 or cycle with `←` / `→`, then press `Enter` to start. The list includes solo trials, built-in encounters and your saved raids. `F8` starts 双星前线 with simulated teammates. `E` opens the raid editor; `F2` switches between the draft and its playtest.
 
+## Browser co-op · 2–4 players
+
+Use Node.js 22.18+ or 24+ and `npm ci`, then `npm run online`. This builds the client and serves it together with the WebSocket room service on port 4173. Open the **same LAN URL printed by the terminal** on all devices, not `localhost` on each machine. Keep the terminal running. `HOST=127.0.0.1 npm run online` restricts access to this computer; `PORT` changes the listen port. Do not expose the development server to the internet.
+
+1. Select a raid, press `L` (联机组队), choose a name and profession and click 创建房间. The single-player ladder maps to 双星前线. Built-in and saved encounters are supported (512 KiB create request, up to 80 expanded zones per skill).
+2. Friends open the invitation URL or enter the six-digit code in 联机组队. The host starts when 2–4 players are present. Players replace AI companions; bring enough people for stack/tower mechanics. Saved jobs and raids are local to an origin; export/import the raid when switching from Studio to a LAN URL.
+3. `P` opens the team menu without pausing. The host can return everyone to the lobby to retry. Disconnects also return the group to the lobby; the next member inherits leadership. Rooms live in memory and close when empty. There is no mid-fight joining or reconnect.
+
+The service runs a 20 Hz simulation and accepts inputs, not player-reported damage or positions. This is cooperative play among friends: the host supplies the encounter and players can bring custom job stats. For internet play, deploy a single instance with HTTPS and forward WebSocket upgrades on `/raid-ws` with the original Host header. A static web ZIP alone cannot host rooms. Room codes are not accounts or private access control.
+
 ## Job editor
 
 Pick a job and press `J` at the title. Edit the selected job or use 另存为新职业 for a separate copy. 保存并使用 writes locally and selects it for both normal play and raid testing. 恢复模板 resets the draft, not the saved job. Slots `1`, `2`, `4` accept any of seven effects; `3` uses the dash settings. Limit skills also require a full limit gauge. Costs and cooldowns start when casts finish.

@@ -4,6 +4,7 @@ import { buildArena, disposeArena, type LevelManifest } from './game/arena';
 import { Game } from './game/game';
 import { mountEditor } from './game/editor';
 import { mountJobEditor } from './game/jobEditor';
+import { mountOnline } from './game/online';
 import { animateStage, stage } from './game/stage';
 import './game/combat.css';
 
@@ -76,6 +77,7 @@ applyLevel(initialLevel);
 
 game = new Game(scene, camera, renderer);
 const disposeJobEditor = mountJobEditor(game);
+const online = mountOnline(game);
 let customWorld: THREE.Group | null = null;
 const editor = mountEditor(game, raid => {
   const entering = !customWorld;
@@ -109,6 +111,7 @@ const bridge = attachSummerBridge({
   activeScene: activeScenePath,
   getState: () => ({
     level_name: initialLevel.name,
+    room: online.state,
     game_state: document.querySelector('.job-editor[open]') ? 'job_editor' : game?.editing ? 'editor' : game?.state ?? 'title',
     custom_raid: game?.raid?.name ?? null,
     arena_width: game?.raid?.width,
@@ -241,6 +244,7 @@ if (import.meta.hot) {
     bridge.dispose();
     resizeObserver?.disconnect();
     window.removeEventListener('resize', handleResize);
+    online.dispose();
     editor.dispose();
     disposeJobEditor();
     if (customWorld) disposeArena(customWorld, scene);
